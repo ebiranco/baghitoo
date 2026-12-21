@@ -1,0 +1,44 @@
+{
+  "id": "/",
+  "name": "باقیتو — نگهداری باغ ویلا",
+  "short_name": "باقیتو",
+  "description": "پلتفرم اشتراکی نگهداری باغ ویلا در دزفول",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#1B4332",
+  "orientation": "portrait",
+  "lang": "fa-IR",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "باغ‌های من",
+      "url": "/"
+    },
+    {
+      "name": "تشخیص هوشمند گیاه",
+      "url": "/#ai-section"
+    }
+  ]
+}

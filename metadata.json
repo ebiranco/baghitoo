@@ -1,0 +1,6 @@
+{
+  "name": "باقیتو | نگهداری هوشمند باغ ویلا در دزفول",
+  "description": "پلتفرم اشتراکی نگهداری تخصصی باغ و ویلا در دزفول با تیم بازنشسته شهرداری، گزارش تصویری ماهانه، نقشه محدوده باغ و تشخیص هوشمند بیماری گیاهان.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
