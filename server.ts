@@ -292,6 +292,130 @@ async function startServer() {
   });
 
   // ------------------------------------------------------------------
+  // Super Admin CEO KPIs, Acquisition Analytics & CRUD Endpoints
+  // ------------------------------------------------------------------
+  const adminRegistry: Record<string, Array<Record<string, unknown>>> = {
+    services: [],
+    products: [],
+    gardeners: [],
+    supervisors: [],
+    'coverage-areas': [],
+  };
+
+  app.get('/api/admin/kpis', (req: Request, res: Response) => {
+    const period = String(req.query.period || '30d');
+    const factor =
+      period === 'today'
+        ? 0.04
+        : period === '7d'
+          ? 0.25
+          : period === '3m'
+            ? 2.85
+            : period === 'year'
+              ? 10.6
+              : period === 'custom'
+                ? 1.4
+                : 1;
+    const baseMrrToman = 496_000_000;
+    const periodRevenueToman = Math.round(baseMrrToman * factor);
+
+    res.json({
+      period,
+      generatedAt: new Date().toISOString(),
+      metrics: {
+        mrrToman: baseMrrToman,
+        arrToman: baseMrrToman * 12,
+        periodRevenueToman,
+        activeContracts: 326,
+        totalCustomers: 364,
+        activeGardeners: 40,
+        activeSupervisors: 5,
+        arpuToman: Math.round(baseMrrToman / 326),
+        cacToman: 303_000,
+        ltvToman: 72_400_000,
+        ltvCacRatio: 238.9,
+        churnRatePct: 1.53,
+        nrrPct: 112.4,
+        visitCompletionRatePct: 96.4,
+        customerSatisfactionPct: 96.8,
+        mrrGrowthPct: 10.7,
+      },
+    });
+  });
+
+  app.get('/api/admin/analytics/acquisition', (_req: Request, res: Response) => {
+    res.json({
+      generatedAt: new Date().toISOString(),
+      trackedLiveEvents: acquisitionLog.length,
+      channels: [
+        { source: 'instagram', visitors: 1640, signups: 420, customers: 114, spendToman: 42_000_000, ltvToman: 68_500_000 },
+        { source: 'organic', visitors: 1210, signups: 310, customers: 82, spendToman: 6_500_000, ltvToman: 74_000_000 },
+        { source: 'referral', visitors: 460, signups: 215, customers: 68, spendToman: 8_400_000, ltvToman: 84_200_000 },
+        { source: 'paid_google', visitors: 780, signups: 145, customers: 39, spendToman: 34_000_000, ltvToman: 64_000_000 },
+        { source: 'whatsapp', visitors: 340, signups: 102, customers: 27, spendToman: 1_500_000, ltvToman: 71_000_000 },
+        { source: 'billboard_qr', visitors: 210, signups: 56, customers: 18, spendToman: 18_000_000, ltvToman: 76_000_000 },
+        { source: 'direct', visitors: 180, signups: 42, customers: 16, spendToman: 0, ltvToman: 69_000_000 },
+      ],
+    });
+  });
+
+  for (const resource of ['services', 'products', 'gardeners', 'supervisors', 'coverage-areas'] as const) {
+    app.get(`/api/admin/${resource}`, (_req: Request, res: Response) => {
+      res.json({ items: adminRegistry[resource], count: adminRegistry[resource].length });
+    });
+
+    app.post(`/api/admin/${resource}`, (req: Request, res: Response) => {
+      const body = req.body as Record<string, unknown>;
+      if (resource === 'services' && !String(body?.nameFa || '').trim()) {
+        return res.status(400).json({ error: 'نام خدمت الزامی است.' });
+      }
+      if (resource === 'products') {
+        if (!String(body?.nameFa || '').trim()) {
+          return res.status(400).json({ error: 'نام محصول الزامی است.' });
+        }
+        if (!String(body?.imageUrl || '').trim()) {
+          return res.status(400).json({ error: 'تصویر محصول (imageUrl) الزامی است.' });
+        }
+      }
+      if ((resource === 'gardeners' || resource === 'supervisors') && !String(body?.fullName || '').trim()) {
+        return res.status(400).json({ error: 'نام و نام خانوادگی الزامی است.' });
+      }
+      if (resource === 'coverage-areas' && !String(body?.nameFa || '').trim()) {
+        return res.status(400).json({ error: 'نام منطقه پوشش الزامی است.' });
+      }
+
+      const item = {
+        ...body,
+        id: String(body.id || `${resource.slice(0, 3)}_${Date.now()}`),
+        updatedAt: new Date().toISOString(),
+      };
+      adminRegistry[resource] = [
+        item,
+        ...adminRegistry[resource].filter((entry) => entry.id !== item.id),
+      ];
+      return res.status(201).json({ ok: true, item });
+    });
+
+    app.patch(`/api/admin/${resource}/:id`, (req: Request, res: Response) => {
+      const { id } = req.params;
+      const body = req.body as Record<string, unknown>;
+      const existing = adminRegistry[resource].find((entry) => entry.id === id);
+      const updated = { ...(existing || { id }), ...body, id, updatedAt: new Date().toISOString() };
+      adminRegistry[resource] = [
+        updated,
+        ...adminRegistry[resource].filter((entry) => entry.id !== id),
+      ];
+      return res.json({ ok: true, item: updated });
+    });
+
+    app.delete(`/api/admin/${resource}/:id`, (req: Request, res: Response) => {
+      const { id } = req.params;
+      adminRegistry[resource] = adminRegistry[resource].filter((entry) => entry.id !== id);
+      return res.json({ ok: true, deletedId: id });
+    });
+  }
+
+  // ------------------------------------------------------------------
   // AI Plant Diagnosis endpoint using @google/genai Interactions API
   // ------------------------------------------------------------------
   app.post('/api/ai/diagnose', async (req: Request, res: Response) => {

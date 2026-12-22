@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  BookOpen,
   CalendarOff,
   ChevronRight,
   Cpu,
@@ -12,15 +13,21 @@ import {
   Map,
   MapPin,
   Menu,
+  Package,
+  Plus,
   RefreshCw,
   RotateCcw,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Trash2,
   TrendingUp,
   UserCheck,
   Users,
+  Wrench,
   X,
 } from 'lucide-react';
+import { ASSETS } from '../data/seed';
 import { useBaghito } from '../lib/store';
 import {
   formatAbsenceStatusFa,
@@ -39,6 +46,10 @@ import { AdminAcquisitionView } from './AdminAcquisitionView';
 import { AdminSettingsView } from './AdminSettingsView';
 import { AdminLiveMapView } from './AdminLiveMapView';
 import { AdminCoverageAreasView } from './AdminCoverageAreasView';
+import { AdminTeamView } from './AdminTeamView';
+import { AdminServicesView } from './AdminServicesView';
+import { AdminProductsView } from './AdminProductsView';
+import { AdminCustomersView } from './AdminCustomersView';
 import type { Payment, PaymentEvent } from '../types/baghito';
 
 type AdminTab =
@@ -47,6 +58,11 @@ type AdminTab =
   | 'acquisition'
   | 'live-map'
   | 'coverage'
+  | 'team'
+  | 'customers'
+  | 'services'
+  | 'products'
+  | 'education'
   | 'settings-ai'
   | 'settings-analytics'
   | 'users'
@@ -67,6 +83,8 @@ export const AdminPanel: React.FC = () => {
     toggleContractStatus,
     updatePackagePrice,
     updateProductPrice,
+    createArticle,
+    deleteArticle,
     resolveDispute,
     refundOrder,
     applyReconciledPayments,
@@ -79,6 +97,9 @@ export const AdminPanel: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
   const [reconciling, setReconciling] = useState(false);
+  const [newArticleTitle, setNewArticleTitle] = useState('');
+  const [newArticleCategory, setNewArticleCategory] = useState('هرس تخصصی');
+  const [newArticleExcerpt, setNewArticleExcerpt] = useState('');
 
   const pendingGardeners = state.users.filter((u) => u.status === 'pending_approval');
   const reportedAbsences = state.absences.filter((a) => a.status === 'reported');
@@ -169,22 +190,32 @@ export const AdminPanel: React.FC = () => {
       ],
     },
     {
-      title: 'عملیات و نقشه دزفول',
+      title: 'تیم، مشتریان و عملیات دزفول',
       items: [
         { id: 'live-map', label: 'نقشه زنده عملیات', icon: Map },
         { id: 'coverage', label: 'مناطق پوشش', icon: MapPin },
-        { id: 'approvals', label: 'تأیید باغبان و غیبت‌ها', icon: UserCheck, count: pendingGardeners.length + reportedAbsences.length },
+        { id: 'team', label: 'سرپرستان و باغبانان', icon: UserCheck },
+        { id: 'customers', label: 'مشتریان و پرونده ۳۶۰°', icon: Users },
+        { id: 'approvals', label: 'تأیید باغبان و غیبت‌ها', icon: CalendarOff, count: pendingGardeners.length + reportedAbsences.length },
         { id: 'disputes', label: 'اختلافات و کیفیت', icon: AlertTriangle, count: openDisputesCount },
       ],
     },
     {
-      title: 'مالی، کاربران و تنظیمات',
+      title: 'کاتالوگ، محتوا و مالی',
       items: [
-        { id: 'users', label: 'کاربران', icon: Users },
+        { id: 'services', label: 'خدمات موردی (۹ دسته)', icon: Wrench },
+        { id: 'products', label: 'محصولات فروشگاه', icon: ShoppingBag },
+        { id: 'pricing', label: 'تعرفه بسته‌های اشتراک', icon: Package },
         { id: 'contracts', label: 'قراردادها', icon: FileText },
         { id: 'orders', label: 'سفارش‌ها', icon: CreditCard },
         { id: 'payments', label: 'پرداخت و تطبیق', icon: ShieldCheck },
-        { id: 'pricing', label: 'تعرفه‌ها و فروشگاه', icon: Settings },
+        { id: 'education', label: 'آموزش و مقالات', icon: BookOpen },
+      ],
+    },
+    {
+      title: 'کاربران و تنظیمات پلتفرم',
+      items: [
+        { id: 'users', label: 'همه کاربران', icon: Users },
         { id: 'settings-ai', label: 'تنظیمات هوش مصنوعی', icon: Cpu },
         { id: 'settings-analytics', label: 'تحلیل‌گرهای شخص ثالث', icon: Globe },
       ],
@@ -327,8 +358,89 @@ export const AdminPanel: React.FC = () => {
           {tab === 'acquisition' && <AdminAcquisitionView />}
           {tab === 'live-map' && <AdminLiveMapView />}
           {tab === 'coverage' && <AdminCoverageAreasView />}
+          {tab === 'team' && <AdminTeamView />}
+          {tab === 'customers' && <AdminCustomersView />}
+          {tab === 'services' && <AdminServicesView />}
+          {tab === 'products' && <AdminProductsView />}
           {tab === 'settings-ai' && <AdminSettingsView key="ai" initialTab="ai" />}
           {tab === 'settings-analytics' && <AdminSettingsView key="analytics" initialTab="analytics" />}
+
+          {tab === 'education' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-[#E8E0D5] bg-white p-6 space-y-4">
+                <h2 className="text-base font-bold text-[#081C15]">انتشار مقاله آموزشی جدید (باغبانی اقلیم دزفول)</h2>
+                <div className="grid gap-3 sm:grid-cols-3 text-sm">
+                  <input
+                    type="text"
+                    value={newArticleTitle}
+                    onChange={(e) => setNewArticleTitle(e.target.value)}
+                    placeholder="عنوان مقاله..."
+                    className="rounded-lg border border-[#E8E0D5] px-3 py-2 sm:col-span-2"
+                  />
+                  <input
+                    type="text"
+                    value={newArticleCategory}
+                    onChange={(e) => setNewArticleCategory(e.target.value)}
+                    placeholder="دسته‌بندی (مثلاً آبیاری)"
+                    className="rounded-lg border border-[#E8E0D5] px-3 py-2"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={newArticleExcerpt}
+                  onChange={(e) => setNewArticleExcerpt(e.target.value)}
+                  placeholder="خلاصه کاربردی مقاله..."
+                  className="w-full rounded-lg border border-[#E8E0D5] px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newArticleTitle.trim()) return;
+                    createArticle({
+                      titleFa: newArticleTitle.trim(),
+                      categoryFa: newArticleCategory.trim() || 'نگهداری باغ',
+                      readingTimeMin: 4,
+                      publishedAtFa: 'دی ۱۴۰۵',
+                      imageUrl: ASSETS.blogPruning,
+                      excerptFa: newArticleExcerpt.trim() || 'راهنمای تخصصی مراقبت از باغ‌ویلاهای دزفول.',
+                      contentFa: [newArticleExcerpt.trim() || 'محتوای تخصصی نگهداری باغ در اقلیم گرم خوزستان.'],
+                    });
+                    setNewArticleTitle('');
+                    setNewArticleExcerpt('');
+                  }}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
+                >
+                  <Plus className="h-4 w-4" />
+                  انتشار مقاله
+                </button>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-3">
+                {state.articles.map((art) => (
+                  <div key={art.id} className="rounded-2xl border border-[#E8E0D5] bg-white p-5 space-y-3 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <span className="inline-block rounded bg-[#E8F3ED] px-2 py-0.5 text-[11px] font-bold text-[#1B4332]">
+                        {art.categoryFa}
+                      </span>
+                      <h3 className="text-sm font-bold text-[#081C15]">{art.titleFa}</h3>
+                      <p className="text-xs text-[#5F5B55] leading-relaxed">{art.excerptFa}</p>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[#F0EBE3] pt-3 text-xs text-[#8A847B]">
+                      <span>{art.publishedAtFa}</span>
+                      <button
+                        type="button"
+                        onClick={() => deleteArticle(art.id)}
+                        className="inline-flex items-center gap-1 text-[#C1121F] hover:underline"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {tab === 'users' && (
             <div className="space-y-4">

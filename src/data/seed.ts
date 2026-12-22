@@ -638,6 +638,104 @@ export const INITIAL_USERS: User[] = [
     avatarUrl: makeAvatarSvg('م‌د', '#1B4332'),
     createdAt: '2025-08-01T07:00:00Z',
   },
+  ...(() => {
+    const extraCustomers: User[] = [
+      { id: 'u_cust_7', fullName: 'آقای امیرحسین کاشفی', mobile: '09167021122', city: 'دزفول', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ا‌ک', '#2D6A4F'), acquisitionSource: 'instagram', referralCode: 'BAGHITO-AK112', createdAt: '2026-08-14T10:00:00Z' },
+      { id: 'u_cust_8', fullName: 'خانم نرگس بهرامی', mobile: '09167032233', city: 'اهواز', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ن‌ب', '#8C5E14'), acquisitionSource: 'referral', referredBy: 'u_cust_2', referralCode: 'BAGHITO-NB223', createdAt: '2026-08-29T11:00:00Z' },
+      { id: 'u_cust_9', fullName: 'مهندس علیرضا شفیعی', mobile: '09167043344', city: 'اهواز', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ع‌ش', '#1B4332'), acquisitionSource: 'paid_google', referralCode: 'BAGHITO-AS334', createdAt: '2026-09-05T12:00:00Z' },
+      { id: 'u_cust_10', fullName: 'دکتر فرهاد پناهی', mobile: '09167054455', city: 'تهران', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ف‌پ', '#354F52'), acquisitionSource: 'organic', referralCode: 'BAGHITO-FP445', createdAt: '2026-09-21T09:00:00Z' },
+      { id: 'u_cust_11', fullName: 'خانم سارا محمدیان', mobile: '09167065566', city: 'دزفول', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('س‌م', '#40916C'), acquisitionSource: 'whatsapp', referralCode: 'BAGHITO-SM556', createdAt: '2026-10-11T14:00:00Z' },
+      { id: 'u_cust_12', fullName: 'آقای کیومرث نادری', mobile: '09167076677', city: 'اندیمشک', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ک‌ن', '#52796F'), acquisitionSource: 'billboard_qr', referralCode: 'BAGHITO-KN667', createdAt: '2026-10-25T15:00:00Z' },
+      { id: 'u_cust_13', fullName: 'آقای حسین زارعی', mobile: '09167087788', city: 'اهواز', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('ح‌ز', '#2F3E46'), acquisitionSource: 'instagram', referralCode: 'BAGHITO-HZ778', createdAt: '2026-11-04T08:00:00Z' },
+      { id: 'u_cust_14', fullName: 'خانم پریسا امیری', mobile: '09167098899', city: 'دزفول', role: 'customer', status: 'active', avatarUrl: makeAvatarSvg('پ‌ا', '#6B705C'), acquisitionSource: 'direct', referralCode: 'BAGHITO-PA889', createdAt: '2026-11-19T16:00:00Z' },
+    ];
+
+    const pendingExtra: User = {
+      id: 'u_gard_pending_2',
+      fullName: 'استاد باقر رحیمی‌فر',
+      mobile: '09167779911',
+      role: 'gardener',
+      city: 'دزفول',
+      region: 'شمس‌آباد',
+      supervisorId: 'u_sup_2',
+      status: 'pending_approval',
+      avatarUrl: makeAvatarSvg('ب‌ر', '#A47148'),
+      skills: ['هرس سنگین', 'کوددهی و تغذیه', 'نگهداری نخل و خرما'],
+      experienceYears: 22,
+      employmentType: 'retired',
+      bio: '۲۲ سال سابقه باغبانی و نگهداری نخلستان‌های جنوب دزفول؛ مدارک بازنشستگی آماده بررسی است.',
+      createdAt: '2026-12-18T11:30:00Z',
+    };
+
+    const supervisorAllocations: Array<{ supId: string; region: string; lat: number; lng: number; count: number }> = [
+      { supId: 'u_sup_1', region: 'بن‌جعفر', lat: 32.4268, lng: 48.4365, count: 6 },
+      { supId: 'u_sup_2', region: 'شمس‌آباد', lat: 32.3522, lng: 48.4355, count: 6 },
+      { supId: 'u_sup_3', region: 'صفی‌آباد', lat: 32.2688, lng: 48.4282, count: 6 },
+      { supId: 'u_sup_4', region: 'شهرک منتظری', lat: 32.3695, lng: 48.3785, count: 7 },
+      { supId: 'u_sup_5', region: 'مرکز شهر و حومه', lat: 32.3865, lng: 48.4035, count: 7 },
+    ];
+
+    const firstNames = [
+      'استاد منصور', 'آقای عباس', 'حاج‌حسین', 'استاد داوود', 'آقای هادی', 'آقای صمد', 'استاد پرویز', 'حاج‌اکبر',
+      'آقای اصغر', 'استاد اسماعیل', 'آقای فریدون', 'حاج‌غلام', 'استاد محسن', 'آقای یوسف', 'آقای تقی', 'استاد جلال',
+      'آقای مصطفی', 'حاج‌ناصر', 'استاد نادر', 'آقای سیروس', 'آقای کمال', 'استاد صادق', 'حاج‌ابراهیم', 'آقای مسعود',
+      'آقای حبیب', 'استاد کاظم', 'حاج‌رستم', 'آقای فیروز', 'آقای شهرام', 'استاد مرتضی', 'آقای عادل', 'حاج‌مهدی',
+    ];
+    const lastNames = [
+      'دزفولی', 'بختیاری', 'شاهرخی', 'موسوی‌فر', 'قاسمی', 'حیدری', 'مختاری', 'صالحی',
+      'کرمی', 'صفری', 'محمدی', 'احمدپور', 'نصیری', 'اسدی', 'عزیزی', 'لطفی',
+      'کیانی', 'فرهادی', 'رضاپور', 'نظری', 'جمشیدی', 'باقری', 'مرادی‌نژاد', 'ترابی',
+      'سلیمانی', 'رستگار', 'ملکی', 'عسکری', 'توکلی', 'شیرازی', 'دهقان', 'امیدوار',
+    ];
+    const colors = ['#1B4332', '#2D6A4F', '#40916C', '#3B6E52', '#52796F', '#354F52', '#2F3E46', '#6B705C'];
+
+    const extraGardeners: User[] = [];
+    let idx = 0;
+    for (const alloc of supervisorAllocations) {
+      for (let i = 0; i < alloc.count; i++) {
+        const gNum = 9 + idx;
+        const fullName = `${firstNames[idx]} ${lastNames[idx]}`;
+        const initials = `${firstNames[idx].split(' ').pop()?.charAt(0) || 'ب'}‌${lastNames[idx].charAt(0)}`;
+        const sk1 = GARDENER_SPECIALTY_OPTIONS[idx % GARDENER_SPECIALTY_OPTIONS.length];
+        const sk2 = GARDENER_SPECIALTY_OPTIONS[(idx + 3) % GARDENER_SPECIALTY_OPTIONS.length];
+        const sk3 = GARDENER_SPECIALTY_OPTIONS[(idx + 7) % GARDENER_SPECIALTY_OPTIONS.length];
+        const rating = Number((4.55 + ((idx % 9) * 0.05)).toFixed(2));
+        const latOffset = ((i % 3) - 1) * 0.0042 + (idx % 2 === 0 ? 0.0018 : -0.0018);
+        const lngOffset = (Math.floor(i / 3) - 1) * 0.0048 + (idx % 3 === 0 ? 0.0015 : -0.0015);
+        extraGardeners.push({
+          id: `u_gard_${gNum}`,
+          fullName,
+          mobile: `0916${String(3100000 + gNum * 1357).slice(0, 7)}`,
+          nationalId: `200${String(1100000 + gNum * 7919).slice(0, 7)}`,
+          role: 'gardener',
+          city: 'دزفول',
+          region: alloc.region,
+          supervisorId: alloc.supId,
+          status: 'active',
+          avatarUrl: makeAvatarSvg(initials, colors[idx % colors.length]),
+          skills: [sk1, sk2, sk3],
+          experienceYears: 12 + (idx % 16),
+          employmentType: idx % 4 === 0 ? 'active_staff' : 'retired',
+          employmentStartDate: `2025-${String(9 + (idx % 3)).padStart(2, '0')}-${String(10 + (idx % 18)).padStart(2, '0')}`,
+          contractAccepted: true,
+          monthlySalaryRial: 240_000_000 + (idx % 4) * 5_000_000,
+          effectiveHoursTarget: 80,
+          rating,
+          reviewCount: 8 + (idx % 22),
+          completedVisitsCount: 38 + (idx % 75),
+          liveLocation: {
+            lat: Number((alloc.lat + latOffset).toFixed(4)),
+            lng: Number((alloc.lng + lngOffset).toFixed(4)),
+          },
+          bio: `متخصص باسابقه تیم ${alloc.region} در حوزه ${sk1} و ${sk2} برای باغ‌ویلاهای دزفول.`,
+          createdAt: '2025-10-01T08:00:00Z',
+        });
+        idx++;
+      }
+    }
+
+    return [...extraCustomers, pendingExtra, ...extraGardeners];
+  })(),
 ];
 
 export const INITIAL_PACKAGES: Package[] = [
@@ -1164,6 +1262,75 @@ export const INITIAL_PRODUCTS: Product[] = [
     supplier: 'کود و سم خوزستان سبز',
     active: true,
   },
+  ...(() => {
+    const specs: Array<{
+      cat: Product['category'];
+      nameFa: string;
+      unitFa: string;
+      priceToman: number;
+      stock: number;
+      supplier: string;
+      accent: string;
+      desc: string;
+    }> = [
+      { cat: 'fertilizer', nameFa: 'کود مایع جلبک دریایی ۱ لیتری', unitFa: 'بطری ۱ لیتری', priceToman: 620_000, stock: 38, supplier: 'کود و سم خوزستان سبز', accent: '#1B4332', desc: 'محرک ریشه‌زایی و افزایش مقاومت گیاه در گرمای شدید تابستان.' },
+      { cat: 'fertilizer', nameFa: 'کود هیومیک اسید پودری ۱ کیلوگرم', unitFa: 'بسته ۱ کیلویی', priceToman: 540_000, stock: 41, supplier: 'کود و سم خوزستان سبز', accent: '#2D6A4F', desc: 'بهبود جذب عناصر و اصلاح بافت خاک‌های سنگین دزفول.' },
+      { cat: 'fertilizer', nameFa: 'کود پتاس بالا ۱۲-۱۲-۳۶ ۵ کیلویی', unitFa: 'کیسه ۵ کیلویی', priceToman: 890_000, stock: 22, supplier: 'آگرونیک جنوب', accent: '#40916C', desc: 'مناسب درشت‌شدن میوه مرکبات و افزایش قند نخل.' },
+      { cat: 'fertilizer', nameFa: 'کود مخصوص چمن ازت‌دار ۱۰ کیلویی', unitFa: 'کیسه ۱۰ کیلویی', priceToman: 740_000, stock: 29, supplier: 'بذر و چمن کارون', accent: '#2D6A4F', desc: 'سبزشدن یکدست چمن و جبران کمبود نیتروژن در بهار.' },
+      { cat: 'fertilizer', nameFa: 'کود روی و بر (فروت‌ست مرکبات)', unitFa: 'بطری ۱ لیتری', priceToman: 710_000, stock: 19, supplier: 'شیمی‌کشاورز جنوب', accent: '#8C5E14', desc: 'تقویت گل‌دهی بهاره درختان نارنج، لیمو و پرتقال.' },
+      { cat: 'fertilizer', nameFa: 'کود پلت مرغی فرآوری‌شده ۲۰ کیلویی', unitFa: 'کیسه ۲۰ کیلویی', priceToman: 390_000, stock: 55, supplier: 'کود و سم خوزستان سبز', accent: '#6B705C', desc: 'عاری از بذر علف هرز و مناسب چالکود زمستانی.' },
+      { cat: 'pesticide', nameFa: 'سم حشره‌کش کنفیدور ۲۵۰ سی‌سی', unitFa: 'بطری ۲۵۰ سی‌سی', priceToman: 490_000, stock: 33, supplier: 'شیمی‌کشاورز جنوب', accent: '#C1121F', desc: 'مؤثر علیه شته، سفیدبالک و مگس سفید برگ مرکبات.' },
+      { cat: 'pesticide', nameFa: 'سم کنه‌کش آبامکتین ۵۰۰ سی‌سی', unitFa: 'بطری نیم‌لیتری', priceToman: 670_000, stock: 24, supplier: 'شیمی‌کشاورز جنوب', accent: '#9B2226', desc: 'کنترل کنه قرمز و زنگ مرکبات در فصل گرم.' },
+      { cat: 'pesticide', nameFa: 'قارچ‌کش بردوفیکس آماده ۱ لیتری', unitFa: 'بطری ۱ لیتری', priceToman: 430_000, stock: 36, supplier: 'آگرونیک جنوب', accent: '#2B9348', desc: 'پانسمان تنه و پیشگیری از گموز و بیماری‌های قارچی.' },
+      { cat: 'pesticide', nameFa: 'روغن امولسیون‌شونده ولک تابستانه ۲ لیتری', unitFa: 'گالن ۲ لیتری', priceToman: 520_000, stock: 28, supplier: 'کود و سم خوزستان سبز', accent: '#BB9457', desc: 'مبارزه غیرسمی و مؤثر با شپشک آردآلود و سپردار.' },
+      { cat: 'pesticide', nameFa: 'سم پودری مانکوزب ۱ کیلویی', unitFa: 'بسته ۱ کیلویی', priceToman: 460_000, stock: 21, supplier: 'شیمی‌کشاورز جنوب', accent: '#8C5E14', desc: 'پیشگیری از لکه برگی، سفیدک و پوسیدگی چمن.' },
+      { cat: 'sapling', nameFa: 'نهال لیموترش چهارفصل پیوندی', unitFa: 'اصله ۲ ساله', priceToman: 780_000, stock: 18, supplier: 'نهالستان صفی‌آباد', accent: '#40916C', desc: 'پربار و مقاوم به گرمای خوزستان با گلدان ریشه‌پر.' },
+      { cat: 'sapling', nameFa: 'نهال پرتقال والنسیا دزفول', unitFa: 'اصله ۲ ساله', priceToman: 720_000, stock: 20, supplier: 'نهالستان صفی‌آباد', accent: '#E07A5F', desc: 'نهال استاندارد پیوندی مناسب باغ‌ویلاهای بن‌جعفر و شمس‌آباد.' },
+      { cat: 'sapling', nameFa: 'نهال انجیر زرد استهبان و محلی', unitFa: 'اصله گلدانی', priceToman: 590_000, stock: 15, supplier: 'نهالستان صفی‌آباد', accent: '#52796F', desc: 'مقاوم به کم‌آبی با رشد سریع و سایه‌اندازی عالی.' },
+      { cat: 'sapling', nameFa: 'نهال یاس امین‌الدوله رونده', unitFa: 'گلدان سطلی', priceToman: 380_000, stock: 34, supplier: 'گلخانه بن‌جعفر', accent: '#2D6A4F', desc: 'پوشاننده سریع آلاچیق و دیوار ویلا با عطر بهاری.' },
+      { cat: 'sapling', nameFa: 'نهال کاغذی (بوگین‌ویلیا) چندرنگ', unitFa: 'گلدان بزرگ', priceToman: 650_000, stock: 26, supplier: 'گلخانه بن‌جعفر', accent: '#9D4EDD', desc: 'بسیار مقاوم به آفتاب مستقیم دزفول با گل‌دهی دائمی.' },
+      { cat: 'sapling', nameFa: 'پاجوش نخل زینتی سیکاس', unitFa: 'گلدان ۱۰ کیلویی', priceToman: 2_850_000, stock: 9, supplier: 'نهالستان صفی‌آباد', accent: '#1B4332', desc: 'مناسب ورودی عمارت‌ها و محوطه کنار استخر ویلا.' },
+      { cat: 'flower', nameFa: 'سینی گل پتونیا و اطلسی رنگی', unitFa: 'سینی ۱۲ عددی', priceToman: 480_000, stock: 27, supplier: 'گلخانه بن‌جعفر', accent: '#B56576', desc: 'گل فصلی پائیزه و بهاره مناسب حاشیه باغچه.' },
+      { cat: 'flower', nameFa: 'سینی گل پریوش مقاوم به آفتاب', unitFa: 'سینی ۱۵ عددی', priceToman: 420_000, stock: 39, supplier: 'گلخانه بن‌جعفر', accent: '#E56B6F', desc: 'بهترین گزینه گل‌کاری تابستانی خوزستان.' },
+      { cat: 'flower', nameFa: 'بوته رز رونده معطر هلندی', unitFa: 'گلدان ۷', priceToman: 410_000, stock: 24, supplier: 'گلخانه بن‌جعفر', accent: '#C1121F', desc: 'مناسب داربست کنار ورودی باغ با گل‌دهی متوالی.' },
+      { cat: 'flower', nameFa: 'گلدان آماده رزماری معطر و پوششی', unitFa: 'گلدان سطلی', priceToman: 260_000, stock: 42, supplier: 'گلخانه بن‌جعفر', accent: '#2D6A4F', desc: 'همیشه‌سبز، کم‌توقع و دفع‌کننده طبیعی حشرات.' },
+      { cat: 'soil', nameFa: 'خاک برگ پوسیده جنگلی ۳۰ لیتری', unitFa: 'کیسه ۳۰ لیتری', priceToman: 290_000, stock: 60, supplier: 'کود و سم خوزستان سبز', accent: '#6B705C', desc: 'سبک‌کننده بستر گلدان و باغچه‌های فشرده.' },
+      { cat: 'soil', nameFa: 'کوکوپیت قالبی ۵ کیلویی فشرده', unitFa: 'قالب ۵ کیلویی', priceToman: 440_000, stock: 35, supplier: 'بذر و چمن کارون', accent: '#A47148', desc: 'نگهدارنده عالی رطوبت در روزهای گرم تابستان.' },
+      { cat: 'soil', nameFa: 'پرلیت کشاورزی دانه متوسط ۲۵ لیتری', unitFa: 'کیسه ۲۵ لیتری', priceToman: 310_000, stock: 28, supplier: 'آگرونیک جنوب', accent: '#8D99AE', desc: 'افزایش هوادهی ریشه و جلوگیری از مانداب شدن خاک.' },
+      { cat: 'soil', nameFa: 'خاک آماده کاکتوس و ساکولنت ۱۰ لیتری', unitFa: 'کیسه ۱۰ لیتری', priceToman: 210_000, stock: 30, supplier: 'گلخانه بن‌جعفر', accent: '#52796F', desc: 'ترکیب ماسه شسته، پوکه و ورمی‌کمپوست با زهکشی بالا.' },
+      { cat: 'soil', nameFa: 'ماسه بادی شسته زیرسازی چمن ۱ تنی', unitFa: 'کیسه جامبو', priceToman: 1_950_000, stock: 12, supplier: 'مصالح سبز دز', accent: '#D4A574', desc: 'تسطیح و زیرسازی استاندارد قبل از رول‌چمن یا بذرپاشی.' },
+      { cat: 'pot', nameFa: 'گلدان بتنی طرح سنگ مستطیلی ۱۰۰ سانتی', unitFa: 'عدد', priceToman: 1_680_000, stock: 10, supplier: 'صنایع سفال دزفول', accent: '#4A4E69', desc: 'مناسب مرزبندی تراس، کنار استخر و مسیر ویلا.' },
+      { cat: 'pot', nameFa: 'فلاورباکس ترموود مقاوم ۶۰ سانتی', unitFa: 'عدد', priceToman: 1_920_000, stock: 8, supplier: 'دکور باغ دز', accent: '#7F5539', desc: 'ضدآفتاب و رطوبت با عایق داخلی ضدنشت.' },
+      { cat: 'pot', nameFa: 'گلدان سرامیکی استوانه‌ای سفید ارتفاع ۳۵', unitFa: 'عدد', priceToman: 640_000, stock: 20, supplier: 'صنایع سفال دزفول', accent: '#52796F', desc: 'طراحی مینیمال مناسب آلاچیق و فضای داخلی ویلا.' },
+      { cat: 'pot', nameFa: 'زیرگلدانی چرخ‌دار فلزی تحمل ۸۰ کیلوگرم', unitFa: 'عدد', priceToman: 480_000, stock: 19, supplier: 'ابزار باغبانی دز', accent: '#2F3E46', desc: 'جابه‌جایی آسان گلدان‌های بزرگ برای شستشوی تراس.' },
+      { cat: 'tool', nameFa: 'اره باغی تاشو تیغه ژاپنی ۳۰ سانتی', unitFa: 'عدد', priceToman: 840_000, stock: 22, supplier: 'ابزار باغبانی دز', accent: '#1B4332', desc: 'برش تمیز شاخه‌های تا قطر ۱۵ سانتی‌متر بدون ریش‌شدن پوست.' },
+      { cat: 'tool', nameFa: 'قیچی شمشادزن دسته بلند تلسکوپی', unitFa: 'عدد', priceToman: 1_380_000, stock: 14, supplier: 'ابزار باغبانی دز', accent: '#2D6A4F', desc: 'فرم‌دهی دقیق پرچین و شمشاد دیوار باغ.' },
+      { cat: 'tool', nameFa: 'سمپاش کولی ۲۰ لیتری شارژی و دستی', unitFa: 'دستگاه', priceToman: 3_450_000, stock: 7, supplier: 'ابزار باغبانی دز', accent: '#C1121F', desc: 'پاشش یکنواخت با پمپ ۱۲ ولت و نازل‌های قابل تنظیم.' },
+      { cat: 'tool', nameFa: 'بیلچه و چنگک سه‌شاخ فولادی باغبانی', unitFa: 'ست ۲ عددی', priceToman: 490_000, stock: 31, supplier: 'ابزار باغبانی دز', accent: '#52796F', desc: 'مناسب علف‌کشی و تعویض خاک گلدان و پای درختان.' },
+      { cat: 'tool', nameFa: 'شلنگ جمع‌کن دیواری به همراه ۳۰ متر شلنگ', unitFa: 'ست کامل', priceToman: 2_650_000, stock: 11, supplier: 'تجهیزات آبیاری دز', accent: '#40916C', desc: 'ضدپیچ‌خوردگی و مقاوم در برابر آفتاب دزفول با سرشلنگ ۵ حالته.' },
+      { cat: 'seed', nameFa: 'بذر چمن اسپورت چهارفصل ۲ کیلویی', unitFa: 'بسته ۲ کیلویی', priceToman: 2_180_000, stock: 16, supplier: 'بذر و چمن کارون', accent: '#1B4332', desc: 'ترکیب مقاوم به پاخوردگی برای محوطه‌های بازی و حیاط ویلا.' },
+      { cat: 'seed', nameFa: 'بذر شبدر زینتی پوششی ۱ کیلویی', unitFa: 'بسته ۱ کیلویی', priceToman: 960_000, stock: 21, supplier: 'بذر و چمن کارون', accent: '#40916C', desc: 'کاهش نیاز آبیاری و تثبیت ازت طبیعی در سایه‌انداز درختان.' },
+      { cat: 'seed', nameFa: 'بذر گل آهار و همیشه بهار کلکسیونی', unitFa: 'پک ۱۰ بسته‌ای', priceToman: 340_000, stock: 45, supplier: 'گلخانه بن‌جعفر', accent: '#D4A574', desc: 'کاشت آسان در حاشیه مسیر سنگی با دوره گل‌دهی طولانی.' },
+      { cat: 'seed', nameFa: 'بذر سبزی‌کاری ویلایی (ریحان، نعنا، جعفری)', unitFa: 'پک ۵ نوع', priceToman: 220_000, stock: 50, supplier: 'گلخانه بن‌جعفر', accent: '#2B9348', desc: 'مناسب باغچه کوچک آشپزخانه در ویلاهای آخر هفته.' },
+      { cat: 'irrigation', nameFa: 'کیت کامل آبیاری قطره‌ای ۵۰ درخت', unitFa: 'بسته کامل', priceToman: 2_890_000, stock: 14, supplier: 'تجهیزات آبیاری دز', accent: '#1B4332', desc: 'شامل ۲۰۰ متر لوله ۱۶، ۱۰۰ قطره‌چکان، فیلتر دیسکی و اتصالات.' },
+      { cat: 'irrigation', nameFa: 'نازل بابلر قابل تنظیم پایه درختی (۲۰ عدد)', unitFa: 'بسته ۲۰ عددی', priceToman: 420_000, stock: 40, supplier: 'تجهیزات آبیاری دز', accent: '#2D6A4F', desc: 'آبیاری یکنواخت پای درختان مرکبات بدون هدررفت تبخیر.' },
+      { cat: 'irrigation', nameFa: 'آبپاش مخفی‌شونده چمن (Pop-up) پایه ۴ اینچ', unitFa: 'بسته ۴ عددی', priceToman: 1_560_000, stock: 18, supplier: 'تجهیزات آبیاری دز', accent: '#40916C', desc: 'پاشش چتری ۳۶۰ درجه و جمع‌شدن داخل زمین هنگام چمن‌زنی.' },
+    ];
+
+    return specs.map((sp, i): Product => ({
+      id: `prd_${13 + i}`,
+      sku: `${sp.cat.slice(0, 4).toUpperCase()}-${101 + i}`,
+      nameFa: sp.nameFa,
+      category: sp.cat,
+      unitFa: sp.unitFa,
+      priceToman: sp.priceToman,
+      stock: sp.stock,
+      descriptionFa: sp.desc,
+      imageUrl: makeProductSvg(sp.nameFa.slice(0, 22), sp.accent),
+      supplier: sp.supplier,
+      active: true,
+    }));
+  })(),
 ];
 
 export const INITIAL_GARDENS: Garden[] = [
@@ -1362,6 +1529,54 @@ export const INITIAL_GARDENS: Garden[] = [
     coverImage: ASSETS.villaPatio,
     createdAt: '2026-10-08T08:00:00Z',
   },
+  ...(() => {
+    const zoneSpecs = [
+      { region: 'بن‌جعفر', lat: 32.4268, lng: 48.4365, prefix: 'جاده بن‌جعفر، کوچه' },
+      { region: 'شمس‌آباد', lat: 32.3522, lng: 48.4355, prefix: 'شمس‌آباد، خیابان باغبان' },
+      { region: 'صفی‌آباد', lat: 32.2688, lng: 48.4282, prefix: 'صفی‌آباد، بلوار کشاورز' },
+      { region: 'شهرک منتظری', lat: 32.3695, lng: 48.3785, prefix: 'شهرک منتظری، کوچه' },
+      { region: 'مرکز شهر و حومه', lat: 32.3865, lng: 48.4035, prefix: 'حاشیه ساحلی دز، پلاک' },
+    ];
+    const gardenNames = [
+      'باغ ویلای بهارنارنج', 'عمارت نخلستان جنوب', 'باغچه لیمو و انار', 'ویلای سرو ناز',
+      'باغ مرکبات دز', 'باغ ویلای نگین سبز', 'حیاط گلستان ویلا', 'باغ ویلای آرامش',
+      'عمارت باغ رضوان', 'باغ پرتقال خوزستان', 'ویلای ساحلی زیتون', 'باغ ویلای اقاقیا',
+    ];
+    const ownerIds = ['u_cust_2', 'u_cust_3', 'u_cust_5', 'u_cust_6', 'u_cust_7', 'u_cust_8', 'u_cust_9', 'u_cust_10', 'u_cust_11', 'u_cust_12', 'u_cust_13', 'u_cust_14'];
+    const imgs = [ASSETS.villaPatio, ASSETS.heroGarden, ASSETS.blogPruning];
+
+    return gardenNames.map((name, i): Garden => {
+      const z = zoneSpecs[i % zoneSpecs.length];
+      const lat = Number((z.lat + ((i % 3) - 1) * 0.0045).toFixed(4));
+      const lng = Number((z.lng + (Math.floor(i / 3) - 1.5) * 0.0038).toFixed(4));
+      const areaM2 = 260 + (i % 5) * 210;
+      const treeCount = 4 + (i % 6) * 4;
+      return {
+        id: `grd_${9 + i}`,
+        ownerId: ownerIds[i % ownerIds.length],
+        name: `${name} (${z.region})`,
+        region: z.region,
+        address: `دزفول، ${z.prefix} ${10 + i}`,
+        location: { lat, lng },
+        boundary: [
+          { lat: lat + 0.00025, lng: lng - 0.0003 },
+          { lat: lat + 0.00025, lng: lng + 0.0003 },
+          { lat: lat - 0.00025, lng: lng + 0.0003 },
+          { lat: lat - 0.00025, lng: lng - 0.0003 },
+        ],
+        areaM2,
+        hasIrrigation: i % 4 === 0 ? 'no' : 'yes',
+        groundType: i % 3 === 0 ? 'lawn' : i % 3 === 1 ? 'mixed' : 'paved',
+        treeCount,
+        treeCountBand: treeCount <= 5 ? '0-5' : treeCount <= 15 ? '6-15' : '16+',
+        hasPets: i % 5 === 0,
+        hasKids: i % 2 === 0,
+        status: 'active',
+        coverImage: imgs[i % imgs.length],
+        createdAt: `2026-${String(6 + (i % 6)).padStart(2, '0')}-12T10:00:00Z`,
+      };
+    });
+  })(),
 ];
 
 export const INITIAL_PLANTS: GardenPlant[] = [
@@ -1655,6 +1870,42 @@ export const INITIAL_ORDERS: Order[] = [
     createdAt: '2026-12-15T10:10:00Z',
     paidAt: '2026-12-15T10:12:00Z',
   },
+  ...(() => {
+    const sampleSingles = [
+      { cust: 'u_cust_1', grd: 'grd_1', srvId: 'srv_p4', title: 'هرس و تنه‌شویی نخل خرما', qty: 2, priceRial: 19_000_000, date: '2026-12-04T09:00:00Z' },
+      { cust: 'u_cust_2', grd: 'grd_2', srvId: 'srv_pc1', title: 'سمپاشی پیشگیرانه درختان مرکبات', qty: 1, priceRial: 11_500_000, date: '2026-12-07T10:30:00Z' },
+      { cust: 'u_cust_3', grd: 'grd_4', srvId: 'srv_i1', title: 'تنظیم و سرویس سیستم آبیاری قطره‌ای', qty: 1, priceRial: 7_800_000, date: '2026-12-09T11:15:00Z' },
+      { cust: 'u_cust_5', grd: 'grd_6', srvId: 'srv_f1', title: 'کوددهی فصلی چمن و درختان با کلات آهن', qty: 1, priceRial: 9_200_000, date: '2026-12-11T08:45:00Z' },
+      { cust: 'u_cust_7', grd: 'grd_9', srvId: 'srv_r1', title: 'چمن‌زنی و حاشیه‌زنی ویلا', qty: 3, priceRial: 5_400_000, date: '2026-12-13T13:20:00Z' },
+      { cust: 'u_cust_8', grd: 'grd_10', srvId: 'srv_2', title: 'هرس نیمه‌سنگین درخت', qty: 4, priceRial: 25_560_000, date: '2026-12-14T15:00:00Z' },
+      { cust: 'u_cust_9', grd: 'grd_11', srvId: 'srv_d2', title: 'گل‌کاری فصلی ایوان و حاشیه استخر', qty: 1, priceRial: 14_500_000, date: '2026-12-17T09:10:00Z' },
+    ];
+    return sampleSingles.map((s, idx): Order => ({
+      id: `ord_${6 + idx}`,
+      orderNumber: `ORD-1405-88${70 + idx}`,
+      customerId: s.cust,
+      gardenId: s.grd,
+      orderType: 'single_service',
+      subtotalRial: s.priceRial,
+      taxRial: 0,
+      discountRial: 0,
+      totalAmountRial: s.priceRial,
+      status: 'completed',
+      items: [
+        {
+          id: `oi_${7 + idx}`,
+          orderId: `ord_${6 + idx}`,
+          itemType: 'service',
+          refId: s.srvId,
+          titleFa: s.title,
+          quantity: s.qty,
+          unitPriceRial: Math.round(s.priceRial / s.qty),
+        },
+      ],
+      createdAt: s.date,
+      paidAt: s.date,
+    }));
+  })(),
 ];
 
 export const INITIAL_PAYMENTS: Payment[] = [
@@ -1999,6 +2250,86 @@ export const INITIAL_VISITS: Visit[] = [
       { id: 'c2', labelFa: 'هرس سبک درختان شرقی', done: false },
     ],
   },
+  ...(() => {
+    const reviewsFa = [
+      'باغبان سر وقت رسید و تمام شاخه‌های خشک نخل و مرکبات را دقیق هرس کرد.',
+      'کیفیت چمن‌زنی و جمع‌آوری برگ‌ها بسیار مرتب و تمیز بود.',
+      'بعد از کوددهی و کلات آهن، زردی برگ درختان لیمو به‌طور محسوس کمتر شد.',
+      'سیستم آبیاری قطره‌ای کامل تنظیم شد و سرپرست هم حضوری بررسی کرد.',
+      'برخورد محترمانه، وقت‌شناسی و گزارش تصویری دقیق؛ بسیار راضی هستیم.',
+      'تراش تنه و پانسمان قارچی درخت با حوصله و مهارت کامل انجام شد.',
+      'حیاط پیش از آخر هفته کاملاً آماده شد و حاشیه استخر برق افتاد.',
+      'توصیه‌های باغبان برای کاهش مصرف آب در تابستان خیلی کاربردی بود.',
+    ];
+    const visitTypes = [
+      'بازدید دوره‌ای — بسته استاندارد',
+      'بازدید دوره‌ای — بسته کامل',
+      'بازدید دوره‌ای — بسته پایه',
+      'خدمت موردی — هرس تخصصی درختان',
+      'خدمت موردی — سرویس آبیاری و کوددهی',
+    ];
+    const beforePhotos = [ASSETS.blogPruning, ASSETS.aiLeaf];
+    const afterPhotos = [ASSETS.villaPatio, ASSETS.heroGarden];
+    const extraVisits: Visit[] = [];
+
+    for (let i = 0; i < 44; i++) {
+      const vNum = 11 + i;
+      const gardenIdx = (i % 20) + 1;
+      const gardenerIdx = (i % 40) + 1;
+      const supIdx = ((gardenerIdx - 1) % 5) + 1;
+      const custIdx = (i % 14) + 1;
+      const isApproved = i < 28;
+      const isAwaitingCust = i >= 28 && i < 32;
+      const isAwaitingSup = i >= 32 && i < 36;
+      const isInProg = i >= 36 && i < 39;
+      const status: Visit['status'] = isApproved
+        ? 'customer_approved'
+        : isAwaitingCust
+          ? 'awaiting_customer'
+          : isAwaitingSup
+            ? 'awaiting_supervisor'
+            : isInProg
+              ? 'in_progress'
+              : 'scheduled';
+      const day = String(1 + (i % 25)).padStart(2, '0');
+      const month = i < 24 ? '11' : '12';
+      const isDone = isApproved || isAwaitingCust || isAwaitingSup;
+
+      extraVisits.push({
+        id: `vis_${vNum}`,
+        contractId: i % 5 === 0 ? undefined : `cnt_${(i % 7) + 1}`,
+        orderId: i % 5 === 0 ? `ord_${6 + (i % 7)}` : undefined,
+        gardenId: `grd_${gardenIdx}`,
+        customerId: `u_cust_${custIdx}`,
+        gardenerId: `u_gard_${gardenerIdx}`,
+        supervisorId: `u_sup_${supIdx}`,
+        scheduledDate: `2026-${month}-${day}`,
+        timeWindowFa: i % 2 === 0 ? '۰۸:۰۰ تا ۱۱:۳۰' : '۱۳:۳۰ تا ۱۷:۰۰',
+        visitTypeFa: visitTypes[i % visitTypes.length],
+        status,
+        addressUnlocked: status !== 'scheduled',
+        beforePhotoUrl: isDone ? beforePhotos[i % beforePhotos.length] : undefined,
+        afterPhotoUrl: isDone ? afterPhotos[i % afterPhotos.length] : undefined,
+        gardenerNotes: isDone
+          ? 'عملیات هرس، نظافت محوطه، بررسی رطوبت خاک و کنترل آفات طبق چک‌لیست اجرا شد.'
+          : undefined,
+        supervisorNotes:
+          isApproved || isAwaitingCust ? 'کیفیت اجرا و عکس‌های قبل و بعد توسط سرپرست منطقه تأیید شد.' : undefined,
+        completedAt: isDone ? `2026-${month}-${day}T11:30:00Z` : undefined,
+        approvedAt: isApproved || isAwaitingCust ? `2026-${month}-${day}T15:15:00Z` : undefined,
+        customerSatisfaction: isApproved ? i % 19 !== 0 : undefined,
+        customerRating: isApproved ? (i % 4 === 0 ? 4 : 5) : undefined,
+        customerReview: isApproved ? reviewsFa[i % reviewsFa.length] : undefined,
+        customerReviewedAt: isApproved ? `2026-${month}-${day}T19:00:00Z` : undefined,
+        checklist: [
+          { id: 'c1', labelFa: 'چمن‌زنی و پاکسازی محوطه', done: isDone || isInProg },
+          { id: 'c2', labelFa: 'بررسی آبیاری قطره‌ای و تغذیه', done: isDone },
+          { id: 'c3', labelFa: 'ثبت عکس قبل و بعد و گزارش نهایی', done: isDone },
+        ],
+      });
+    }
+    return extraVisits;
+  })(),
 ];
 
 export const INITIAL_AI_REPORTS: AIReport[] = [

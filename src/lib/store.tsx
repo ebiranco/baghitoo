@@ -55,7 +55,7 @@ import type {
   Visit,
 } from '../types/baghito';
 
-const STORAGE_KEY = 'baghito_state_v2';
+const STORAGE_KEY = 'baghito_state_v3';
 
 interface CheckoutRequest {
   orderId: string;
@@ -258,9 +258,21 @@ interface BaghitoContextValue {
   updateSystemSettings: (patch: Partial<SystemSettingsState>) => void;
   // Profile
   updateCurrentUser: (patch: Partial<User>) => void;
-  // Admin Actions
+  // Admin Actions & Full CRUD
   updateUserStatus: (userId: string, status: User['status']) => void;
   approveGardener: (userId: string, approved: boolean) => void;
+  createStaffMember: (member: Omit<User, 'id' | 'createdAt'>) => User;
+  updateStaffMember: (id: string, patch: Partial<User>) => void;
+  deleteStaffMember: (id: string) => void;
+  createService: (service: Omit<ServiceItem, 'id'>) => ServiceItem;
+  updateService: (id: string, patch: Partial<ServiceItem>) => void;
+  deleteService: (id: string) => void;
+  createProduct: (product: Omit<Product, 'id'>) => Product;
+  updateProduct: (id: string, patch: Partial<Product>) => void;
+  deleteProduct: (id: string) => void;
+  createArticle: (article: Omit<Article, 'id'>) => Article;
+  updateArticle: (id: string, patch: Partial<Article>) => void;
+  deleteArticle: (id: string) => void;
   updatePackagePrice: (packageId: string, withMat: number, withoutMat: number) => void;
   updateProductPrice: (productId: string, priceToman: number, stock: number) => void;
   resolveDispute: (disputeId: string, resolutionFa: string) => void;
@@ -1076,6 +1088,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       coverageAreas: [created, ...prev.coverageAreas],
     }));
+    fetch('/api/admin/coverage-areas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(created),
+    }).catch(() => {});
     pushToast(`منطقه پوشش «${created.nameFa}» اضافه شد.`);
     return created;
   };
@@ -1085,6 +1102,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       coverageAreas: prev.coverageAreas.map((a) => (a.id === id ? { ...a, ...patch } : a)),
     }));
+    fetch(`/api/admin/coverage-areas/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
     pushToast('محدوده پوشش به‌روزرسانی شد.');
   };
 
@@ -1095,6 +1117,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         a.id === id ? { ...a, isActive: false } : a,
       ),
     }));
+    fetch(`/api/admin/coverage-areas/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive: false }),
+    }).catch(() => {});
     pushToast('منطقه پوشش غیرفعال شد و ثبت باغ جدید در آن محدوده متوقف گردید.', 'info');
   };
 
@@ -1152,7 +1179,174 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         u.id === userId ? { ...u, status: approved ? 'active' : 'suspended' } : u,
       ),
     }));
+    fetch(`/api/admin/gardeners/${userId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: approved ? 'active' : 'suspended' }),
+    }).catch(() => {});
     pushToast(approved ? 'باغبان تأیید و به تیم فعال اضافه شد.' : 'درخواست باغبان رد شد.', approved ? 'success' : 'info');
+  };
+
+  const createStaffMember = (member: Omit<User, 'id' | 'createdAt'>): User => {
+    const prefix = member.role === 'supervisor' ? 'u_sup_' : 'u_gard_';
+    const created: User = {
+      ...member,
+      id: `${prefix}${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      users: [created, ...prev.users],
+    }));
+    const endpoint = member.role === 'supervisor' ? '/api/admin/supervisors' : '/api/admin/gardeners';
+    fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(created),
+    }).catch(() => {});
+    pushToast(`${member.role === 'supervisor' ? 'سرپرست' : 'باغبان'} جدید «${created.fullName}» ثبت شد.`);
+    return created;
+  };
+
+  const updateStaffMember = (id: string, patch: Partial<User>) => {
+    const target = state.users.find((u) => u.id === id);
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
+    }));
+    const endpoint =
+      (patch.role || target?.role) === 'supervisor'
+        ? `/api/admin/supervisors/${id}`
+        : `/api/admin/gardeners/${id}`;
+    fetch(endpoint, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+    pushToast('اطلاعات همکار با موفقیت به‌روزرسانی شد.');
+  };
+
+  const deleteStaffMember = (id: string) => {
+    const target = state.users.find((u) => u.id === id);
+    setState((prev) => ({
+      ...prev,
+      users: prev.users.filter((u) => u.id !== id),
+    }));
+    const endpoint =
+      target?.role === 'supervisor'
+        ? `/api/admin/supervisors/${id}`
+        : `/api/admin/gardeners/${id}`;
+    fetch(endpoint, { method: 'DELETE' }).catch(() => {});
+    pushToast('عضو تیم از فهرست حذف شد.', 'info');
+  };
+
+  const createService = (service: Omit<ServiceItem, 'id'>): ServiceItem => {
+    const created: ServiceItem = {
+      ...service,
+      id: `srv_${Date.now()}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      services: [created, ...prev.services],
+    }));
+    fetch('/api/admin/services', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(created),
+    }).catch(() => {});
+    pushToast(`خدمت «${created.nameFa}» به کاتالوگ اضافه شد.`);
+    return created;
+  };
+
+  const updateService = (id: string, patch: Partial<ServiceItem>) => {
+    setState((prev) => ({
+      ...prev,
+      services: prev.services.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+    fetch(`/api/admin/services/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+    pushToast('خدمت موردی به‌روزرسانی شد.');
+  };
+
+  const deleteService = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      services: prev.services.filter((s) => s.id !== id),
+    }));
+    fetch(`/api/admin/services/${id}`, { method: 'DELETE' }).catch(() => {});
+    pushToast('خدمت از کاتالوگ حذف شد.', 'info');
+  };
+
+  const createProduct = (product: Omit<Product, 'id'>): Product => {
+    const created: Product = {
+      ...product,
+      id: `prd_${Date.now()}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      products: [created, ...prev.products],
+    }));
+    fetch('/api/admin/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(created),
+    }).catch(() => {});
+    pushToast(`محصول «${created.nameFa}» به فروشگاه اضافه شد.`);
+    return created;
+  };
+
+  const updateProduct = (id: string, patch: Partial<Product>) => {
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+    fetch(`/api/admin/products/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+    pushToast('اطلاعات محصول به‌روزرسانی شد.');
+  };
+
+  const deleteProduct = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== id),
+    }));
+    fetch(`/api/admin/products/${id}`, { method: 'DELETE' }).catch(() => {});
+    pushToast('محصول از فروشگاه حذف شد.', 'info');
+  };
+
+  const createArticle = (article: Omit<Article, 'id'>): Article => {
+    const created: Article = {
+      ...article,
+      id: `art_${Date.now()}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      articles: [created, ...prev.articles],
+    }));
+    pushToast(`مقاله «${created.titleFa}» منتشر شد.`);
+    return created;
+  };
+
+  const updateArticle = (id: string, patch: Partial<Article>) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+    pushToast('مقاله آموزشی به‌روزرسانی شد.');
+  };
+
+  const deleteArticle = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      articles: prev.articles.filter((a) => a.id !== id),
+    }));
+    pushToast('مقاله حذف شد.', 'info');
   };
 
   const updatePackagePrice = (packageId: string, withMat: number, withoutMat: number) => {
@@ -1174,6 +1368,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         p.id === productId ? { ...p, priceToman, stock } : p,
       ),
     }));
+    fetch(`/api/admin/products/${productId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ priceToman, stock }),
+    }).catch(() => {});
     pushToast('قیمت و موجودی محصول به‌روزرسانی شد.');
   };
 
@@ -1282,6 +1481,18 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateCurrentUser,
         updateUserStatus,
         approveGardener,
+        createStaffMember,
+        updateStaffMember,
+        deleteStaffMember,
+        createService,
+        updateService,
+        deleteService,
+        createProduct,
+        updateProduct,
+        deleteProduct,
+        createArticle,
+        updateArticle,
+        deleteArticle,
         updatePackagePrice,
         updateProductPrice,
         resolveDispute,

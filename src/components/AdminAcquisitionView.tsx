@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Copy, Download, Link2, Plus, Share2, Users } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Copy, Download, Link2, Plus, RefreshCw, Share2, Users } from 'lucide-react';
 import {
   Area,
   AreaChart,
@@ -41,6 +41,29 @@ export const AdminAcquisitionView: React.FC = () => {
   // Manual attribution entry
   const [manualSource, setManualSource] = useState<AcquisitionSource>('offline_event');
   const [manualCampaign, setManualCampaign] = useState('معرفی تلفنی یا حضوری دفتر دزفول');
+  const [apiLoading, setApiLoading] = useState(false);
+  const [liveTrackedCount, setLiveTrackedCount] = useState<number | null>(null);
+
+  const loadAcquisitionFromApi = useCallback(async () => {
+    setApiLoading(true);
+    try {
+      const res = await fetch('/api/admin/analytics/acquisition');
+      if (res.ok) {
+        const data = (await res.json()) as { trackedLiveEvents?: number };
+        if (typeof data.trackedLiveEvents === 'number') {
+          setLiveTrackedCount(data.trackedLiveEvents);
+        }
+      }
+    } catch {
+      // keep local fallback
+    } finally {
+      setApiLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAcquisitionFromApi();
+  }, [loadAcquisitionFromApi]);
 
   const liveChannelStats = useMemo(() => {
     const liveCounts = new Map<string, number>();
@@ -162,14 +185,30 @@ export const AdminAcquisitionView: React.FC = () => {
             رهگیری منبع ورود کاربران (کوکی ۹۰ روزه _baghito_attrib)، هزینه جذب هر کانال و برنامه معرفی دوستان
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleExport}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#1B4332] px-4 py-2 text-xs font-semibold text-[#1B4332] hover:bg-[#F0F7F4]"
-        >
-          <Download className="h-4 w-4" />
-          خروجی CSV
-        </button>
+        <div className="flex items-center gap-2">
+          {liveTrackedCount !== null && (
+            <span className="rounded-lg bg-[#F0F7F4] px-3 py-1.5 text-xs font-medium text-[#1B4332] tabular-nums">
+              رویداد زنده سرور: {formatNumberFa(liveTrackedCount)}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={loadAcquisitionFromApi}
+            disabled={apiLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8E0D5] px-3 py-2 text-xs font-medium text-[#5F5B55] hover:bg-[#FAF6F0] disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${apiLoading ? 'animate-spin' : ''}`} />
+            بروزرسانی
+          </button>
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#1B4332] px-4 py-2 text-xs font-semibold text-[#1B4332] hover:bg-[#F0F7F4]"
+          >
+            <Download className="h-4 w-4" />
+            خروجی CSV
+          </button>
+        </div>
       </div>
 
       {/* Bar + Pie + Stacked Time-Series */}
