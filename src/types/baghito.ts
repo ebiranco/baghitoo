@@ -1,10 +1,35 @@
 export type UserRole = 'guest' | 'customer' | 'gardener' | 'supervisor' | 'admin';
 
+export type AcquisitionSource =
+  | 'direct'
+  | 'organic'
+  | 'paid_google'
+  | 'instagram'
+  | 'whatsapp'
+  | 'referral'
+  | 'sms_campaign'
+  | 'billboard_qr'
+  | 'email'
+  | 'offline_event'
+  | 'other';
+
+export type ServiceCategoryCode =
+  | 'routine'
+  | 'pruning'
+  | 'planting_design'
+  | 'irrigation'
+  | 'pest_control'
+  | 'fertilization'
+  | 'decorative'
+  | 'equipment'
+  | 'special';
+
 export interface User {
   id: string;
   fullName: string;
   mobile: string;
   email?: string;
+  nationalId?: string;
   role: UserRole;
   city: string;
   status: 'active' | 'suspended' | 'pending_approval';
@@ -14,11 +39,32 @@ export interface User {
   monthlySalaryRial?: number;
   effectiveHoursTarget?: number;
   hasVan?: boolean;
+  vehicleType?: string;
+  employmentType?: 'retired' | 'active_staff';
+  employmentStartDate?: string;
+  homeAddress?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  contractAccepted?: boolean;
+  contractAcceptedAt?: string;
+  supervisorId?: string;
+  rating?: number;
+  reviewCount?: number;
+  completedVisitsCount?: number;
+  liveLocation?: LatLng;
   twoFactorEnabled?: boolean;
   region?: string;
   bio?: string;
   addresses?: Array<{ id: string; title: string; fullAddress: string; postalCode: string }>;
   notifications?: { sms: boolean; push: boolean; reportEmail: boolean };
+  // Acquisition & referral fields (§7.7)
+  acquisitionSource?: AcquisitionSource;
+  acquisitionMedium?: string;
+  acquisitionCampaign?: string;
+  referrerUrl?: string;
+  utmParams?: Record<string, string>;
+  referralCode?: string;
+  referredBy?: string;
   createdAt: string;
 }
 
@@ -70,8 +116,8 @@ export interface Package {
   priceWithMaterialsToman: number;
   priceWithoutMaterialsToman: number;
   minAreaM2: number;
-  maxAreaM2: number | null; // null = unlimited
-  maxTrees: number | null; // null = unlimited
+  maxAreaM2: number | null;
+  maxTrees: number | null;
   overageRatePerM2Toman: number;
   overageRatePerTreeToman: number;
   recommended?: boolean;
@@ -83,21 +129,37 @@ export interface Product {
   id: string;
   sku: string;
   nameFa: string;
-  category: 'fertilizer' | 'pesticide' | 'sapling' | 'flower' | 'tool';
+  category:
+    | 'fertilizer'
+    | 'pesticide'
+    | 'sapling'
+    | 'flower'
+    | 'soil'
+    | 'pot'
+    | 'tool'
+    | 'seed'
+    | 'irrigation';
   unitFa: string;
   priceToman: number;
   stock: number;
   descriptionFa: string;
-  imageUrl?: string;
+  imageUrl: string; // REQUIRED per §7.8
+  supplier?: string;
   externalLink?: string;
+  active?: boolean;
 }
 
 export interface ServiceItem {
   id: string;
   code: string;
+  category: ServiceCategoryCode;
   nameFa: string;
   unitFa: string;
-  basePriceToman: number | null; // null = custom quote
+  unitCode: 'per_tree' | 'per_m2' | 'per_hour' | 'per_project' | 'per_visit';
+  basePriceToman: number | null;
+  durationMinutes: number;
+  requiredSkills: string[];
+  active: boolean;
   descriptionFa: string;
 }
 
@@ -132,6 +194,7 @@ export interface Order {
   orderNumber: string;
   customerId: string;
   contractId?: string;
+  gardenId?: string;
   orderType: 'product' | 'single_service' | 'design_project' | 'contract_cycle';
   subtotalRial: number;
   taxRial: number;
@@ -195,8 +258,8 @@ export interface Visit {
     | 'awaiting_supervisor'
     | 'rejected'
     | 'awaiting_customer'
-    | 'customer_approved';
-  escrowStatus: 'held' | 'released' | 'refunded';
+    | 'customer_approved'
+    | 'customer_disputed';
   addressUnlocked: boolean;
   checklist: VisitChecklistItem[];
   beforePhotoUrl?: string;
@@ -206,6 +269,15 @@ export interface Visit {
   rejectionReason?: string;
   completedAt?: string;
   approvedAt?: string;
+  // Customer review & satisfaction (§7.6) — upfront payment, no escrow release
+  customerSatisfaction?: boolean;
+  customerDisputeReason?: string;
+  customerRating?: number;
+  customerReview?: string;
+  customerReviewedAt?: string;
+  customerReviewPhotoUrl?: string;
+  preferredGardenerRequested?: string;
+  fallbackAssignmentNote?: string;
 }
 
 export interface Refund {
@@ -263,6 +335,102 @@ export interface ConsultationLead {
   mobile: string;
   region: string;
   createdAt: string;
+}
+
+export interface AcquisitionEvent {
+  id: string;
+  userId?: string;
+  visitorId: string;
+  source: AcquisitionSource;
+  medium?: string;
+  campaign?: string;
+  referrer?: string;
+  utmParams?: Record<string, string>;
+  landingUrl: string;
+  createdAt: string;
+}
+
+export interface Absence {
+  id: string;
+  userId: string; // gardener or supervisor id
+  userRole: 'gardener' | 'supervisor';
+  date: string;
+  reason: string;
+  note?: string;
+  isEmergency?: boolean;
+  status: 'reported' | 'approved' | 'rejected';
+  reviewedBy?: string;
+  reviewedAt?: string;
+  affectedVisitIds?: string[];
+  createdAt: string;
+}
+
+export interface CoverageArea {
+  id: string;
+  nameFa: string;
+  polygon: LatLng[];
+  center: LatLng;
+  isActive: boolean;
+  supervisorId?: string;
+  descriptionFa?: string;
+  createdAt: string;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referrerId: string;
+  referredId: string;
+  code: string;
+  rewardApplied: boolean;
+  createdAt: string;
+}
+
+export interface AIProviderSetting {
+  id: 'gemini' | 'openai' | 'anthropic' | 'iran_ai';
+  nameFa: string;
+  model: string;
+  availableModels: string[];
+  endpointUrl: string;
+  maxTokens: number;
+  temperature: number;
+  enabled: boolean;
+  managedByServerEnv?: boolean;
+  customTokenMasked?: string;
+  status: 'connected' | 'disconnected' | 'error';
+  lastTestedAt?: string;
+  lastLatencyMs?: number;
+  lastErrorFa?: string;
+  costPer1kCallsToman: number;
+  priority: number;
+}
+
+export interface AnalyticsIntegrationSetting {
+  id: 'ga4' | 'gtm' | 'yektanet' | 'clarity' | 'hotjar' | 'sentry' | 'metabase' | 'posthog';
+  nameFa: string;
+  descriptionFa: string;
+  primaryLabelFa: string;
+  primaryValue: string;
+  secondaryLabelFa?: string;
+  secondaryValue?: string;
+  connected: boolean;
+  status: 'connected' | 'disconnected' | 'error';
+  lastTestedAt?: string;
+  lastTestMessageFa?: string;
+  successRate24h: number;
+}
+
+export interface SystemSettingsState {
+  aiProviders: AIProviderSetting[];
+  aiDailyCustomerLimit: number;
+  aiMonthlyCostAlertToman: number;
+  analyticsIntegrations: AnalyticsIntegrationSetting[];
+  globalTracking: {
+    utmEnabled: boolean;
+    cookieDays: number;
+    privacyModeStripPii: boolean;
+    cookieConsentBanner: boolean;
+    serverSideForwarding: boolean;
+  };
 }
 
 export interface CartItem {

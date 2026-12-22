@@ -48,20 +48,43 @@ export const LandingPage: React.FC = () => {
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [leadError, setLeadError] = useState('');
 
-  const activeRegion =
-    DEZFUL_REGIONS.find((r) => r.id === activeRegionId) || DEZFUL_REGIONS[0];
+  const activeCoverageAreas = useMemo(
+    () => state.coverageAreas.filter((a) => a.isActive),
+    [state.coverageAreas],
+  );
+
+  const activeRegion = useMemo(() => {
+    const covMatch = activeCoverageAreas.find((a) => a.id === activeRegionId);
+    if (covMatch) {
+      const sup = state.users.find((u) => u.id === covMatch.supervisorId);
+      const gardenCount = state.gardens.filter((g) => g.region === covMatch.nameFa).length;
+      return {
+        id: covMatch.id,
+        nameFa: covMatch.nameFa,
+        center: covMatch.center,
+        supervisor: sup?.fullName || 'سرپرست منطقه',
+        activeGardens: Math.max(gardenCount * 8, 12),
+        descriptionFa: covMatch.descriptionFa || 'تحت پوشش تیم باقیتو دزفول',
+      };
+    }
+    return DEZFUL_REGIONS.find((r) => r.id === activeRegionId) || DEZFUL_REGIONS[0];
+  }, [activeCoverageAreas, activeRegionId, state.users, state.gardens]);
 
   const coveragePins = useMemo(
     () =>
-      DEZFUL_REGIONS.map((r) => ({
-        id: r.id,
-        lat: r.center.lat,
-        lng: r.center.lng,
-        titleFa: `منطقه ${r.nameFa}`,
-        subtitleFa: `${formatNumberFa(r.activeGardens)} باغ فعال · سرپرست: ${r.supervisor}`,
-        color: r.id === activeRegionId ? '#D4A574' : '#1B4332',
-      })),
-    [activeRegionId],
+      activeCoverageAreas.map((area) => {
+        const sup = state.users.find((u) => u.id === area.supervisorId);
+        const seedReg = DEZFUL_REGIONS.find((r) => r.nameFa === area.nameFa);
+        return {
+          id: area.id,
+          lat: area.center.lat,
+          lng: area.center.lng,
+          titleFa: `منطقه ${area.nameFa}`,
+          subtitleFa: `${formatNumberFa(seedReg?.activeGardens || 18)} باغ فعال · سرپرست: ${sup?.fullName || 'تیم باقیتو'}`,
+          color: area.id === activeRegion.id ? '#D4A574' : '#1B4332',
+        };
+      }),
+    [activeCoverageAreas, activeRegion.id, state.users],
   );
 
   const handleGoToDashboard = () => {
@@ -226,7 +249,7 @@ export const LandingPage: React.FC = () => {
               </a>
             </div>
             <p className="mt-4 text-xs text-white/75">
-              بدون قرارداد طولانی، بدون هزینه پنهان · پرداخت امن امانی
+              بدون قرارداد طولانی، بدون هزینه پنهان · پرداخت مستقیم و امن با زرین‌پال
             </p>
           </div>
         </div>
@@ -640,7 +663,7 @@ export const LandingPage: React.FC = () => {
           </h2>
         </div>
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
+        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {EXPERT_TEAM.map((member) => (
             <div
               key={member.name}
@@ -651,20 +674,24 @@ export const LandingPage: React.FC = () => {
                   src={member.photo}
                   alt={member.name}
                   referrerPolicy="no-referrer"
-                  className="mb-5 h-56 w-full rounded-xl object-cover object-top"
+                  className="mb-5 h-52 w-full rounded-xl object-cover object-top"
                 />
               ) : (
-                <div className="mb-5 flex h-56 w-full flex-col items-center justify-center rounded-xl bg-gradient-to-br from-[#F0F7F4] to-[#E6ECE8] text-[#1B4332]">
+                <div className="mb-5 flex h-52 w-full flex-col items-center justify-center rounded-xl bg-gradient-to-br from-[#F0F7F4] to-[#E6ECE8] text-[#1B4332]">
                   <Sprout className="h-10 w-10 text-[#40916C]" />
                   <span className="mt-3 text-sm font-semibold">{member.years}</span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-bold text-[#081C15]">{member.name}</h3>
-                <span className="text-xs text-[#5F5B55]">{member.years}</span>
+                <h3 className="text-base font-bold text-[#081C15]">{member.name}</h3>
+                <span className="text-xs font-bold text-[#8C5E14] tabular-nums">
+                  {toPersianDigits(member.rating)} ★
+                </span>
               </div>
-              <p className="mt-1 text-sm font-medium text-[#40916C]">{member.role}</p>
-              <p className="mt-3 text-sm leading-7 text-[#5F5B55]">{member.bio}</p>
+              <p className="mt-1 text-xs font-medium text-[#40916C]">
+                {member.role} · {member.years}
+              </p>
+              <p className="mt-3 text-xs leading-6 text-[#5F5B55]">{member.bio}</p>
             </div>
           ))}
         </div>
@@ -718,29 +745,34 @@ export const LandingPage: React.FC = () => {
             </p>
 
             <div className="mt-6 space-y-2.5">
-              {DEZFUL_REGIONS.map((region) => (
-                <button
-                  key={region.id}
-                  type="button"
-                  onClick={() => setActiveRegionId(region.id)}
-                  className={`flex w-full items-start justify-between rounded-xl border p-4 text-right transition-colors ${
-                    activeRegionId === region.id
-                      ? 'border-[#1B4332] bg-white'
-                      : 'border-[#E8E0D5] bg-white/50 hover:bg-white'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center gap-2 font-bold text-[#081C15]">
-                      <MapPin className="h-4 w-4 text-[#40916C]" />
-                      {region.nameFa}
+              {activeCoverageAreas.map((area) => {
+                const seedReg = DEZFUL_REGIONS.find((r) => r.nameFa === area.nameFa);
+                return (
+                  <button
+                    key={area.id}
+                    type="button"
+                    onClick={() => setActiveRegionId(area.id)}
+                    className={`flex w-full items-start justify-between rounded-xl border p-4 text-right transition-colors ${
+                      activeRegion.id === area.id
+                        ? 'border-[#1B4332] bg-white'
+                        : 'border-[#E8E0D5] bg-white/50 hover:bg-white'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 font-bold text-[#081C15]">
+                        <MapPin className="h-4 w-4 text-[#40916C]" />
+                        {area.nameFa}
+                      </div>
+                      <p className="mt-1 text-xs leading-6 text-[#5F5B55]">
+                        {area.descriptionFa || 'تحت پوشش کامل سرپرستی باقیتو'}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs leading-6 text-[#5F5B55]">{region.descriptionFa}</p>
-                  </div>
-                  <span className="shrink-0 text-xs font-semibold text-[#1B4332] tabular-nums">
-                    {formatNumberFa(region.activeGardens)} باغ
-                  </span>
-                </button>
-              ))}
+                    <span className="shrink-0 text-xs font-semibold text-[#1B4332] tabular-nums">
+                      {formatNumberFa(seedReg?.activeGardens || 18)} باغ
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <a
@@ -757,6 +789,12 @@ export const LandingPage: React.FC = () => {
               zoom={12}
               heightClass="h-[460px]"
               pins={coveragePins}
+              coveragePolygons={activeCoverageAreas.map((a) => ({
+                id: a.id,
+                nameFa: a.nameFa,
+                polygon: a.polygon,
+                isActive: a.isActive,
+              }))}
               defaultLayer="street"
             />
           </div>

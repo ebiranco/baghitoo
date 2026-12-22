@@ -5,17 +5,23 @@ import {
   Calendar,
   Camera,
   CheckCircle2,
+  Copy,
   CreditCard,
   FileText,
+  Gift,
   Home,
-  LogOut,
   MapPin,
   Minus,
   Plus,
   ShoppingBag,
   ShoppingCart,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
   Trees,
   User as UserIcon,
+  Users,
+  Wrench,
   X,
 } from 'lucide-react';
 import { useBaghito } from '../lib/store';
@@ -36,19 +42,211 @@ import { DezfulMap } from './DezfulMap';
 import { NewGardenWizard } from './NewGardenWizard';
 import { AIDiagnosisView } from './AIDiagnosisView';
 import { PWAInstallButton } from './PWAInstallBanner';
-import type { Article, Garden, Product } from '../types/baghito';
+import { SingleServicesView } from './SingleServicesView';
+import { GardenerDirectoryView } from './GardenerDirectoryView';
+import { LogoutConfirmButton } from './LogoutConfirmButton';
+import type { Article, Garden, Product, Visit } from '../types/baghito';
+
+const VisitReviewCard: React.FC<{ visit: Visit }> = ({ visit }) => {
+  const { state, submitVisitReview, pushToast } = useBaghito();
+  const [satisfied, setSatisfied] = useState<boolean>(true);
+  const [disputeReason, setDisputeReason] = useState<string>('');
+  const [rating, setRating] = useState<number>(5);
+  const [reviewText, setReviewText] = useState<string>('');
+
+  const garden = state.gardens.find((g) => g.id === visit.gardenId);
+  const gardener = state.users.find((u) => u.id === visit.gardenerId);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!satisfied && disputeReason.trim().length < 5) {
+      pushToast('لطفاً علت عدم رضایت خود را به‌صورت کوتاه بنویسید.', 'error');
+      return;
+    }
+    submitVisitReview(visit.id, {
+      satisfied,
+      disputeReason: satisfied ? undefined : disputeReason.trim(),
+      rating,
+      review:
+        reviewText.trim() ||
+        (satisfied ? 'کیفیت خدمات و رسیدگی باغ عالی بود.' : disputeReason.trim()),
+    });
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="rounded-2xl border border-[#D4A574] bg-[#FBF6EF] p-5 space-y-4"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <span className="inline-block rounded-md bg-[#1B4332] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+            بازدید تکمیل‌شده — در انتظار امتیاز و نظر شما
+          </span>
+          <h3 className="mt-2 text-base font-bold text-[#081C15]">
+            {garden?.name || 'باغ'} · {visit.visitTypeFa}
+          </h3>
+          <p className="mt-0.5 text-xs text-[#5F5B55]">
+            تاریخ: {formatPersianDate(visit.scheduledDate)} · باغبان:{' '}
+            <strong>{gardener?.fullName || 'تیم باقیتو'}</strong>
+          </p>
+        </div>
+      </div>
+
+      {/* Before / After Photos */}
+      {(visit.beforePhotoUrl || visit.afterPhotoUrl) && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {visit.beforePhotoUrl && (
+            <div className="overflow-hidden rounded-xl border border-[#E8E0D5] bg-white p-2">
+              <img
+                src={visit.beforePhotoUrl}
+                alt="عکس قبل از بازدید"
+                referrerPolicy="no-referrer"
+                className="h-44 w-full rounded-lg object-cover"
+              />
+              <p className="mt-2 px-1 text-xs font-medium text-[#5F5B55]">عکس قبل از انجام کار</p>
+            </div>
+          )}
+          {visit.afterPhotoUrl && (
+            <div className="overflow-hidden rounded-xl border border-[#E8E0D5] bg-white p-2">
+              <img
+                src={visit.afterPhotoUrl}
+                alt="عکس بعد از بازدید"
+                referrerPolicy="no-referrer"
+                className="h-44 w-full rounded-lg object-cover"
+              />
+              <p className="mt-2 px-1 text-xs font-medium text-[#1B4332]">عکس بعد از انجام کار</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Notes */}
+      <div className="grid gap-3 rounded-xl bg-white p-4 text-xs border border-[#E8E0D5] sm:grid-cols-2">
+        <div>
+          <span className="font-bold text-[#081C15]">گزارش باغبان:</span>
+          <p className="mt-1 leading-6 text-[#4A4640]">{visit.gardenerNotes || 'انجام شد.'}</p>
+        </div>
+        <div>
+          <span className="font-bold text-[#1B4332]">تأیید کیفی سرپرست:</span>
+          <p className="mt-1 leading-6 text-[#4A4640]">
+            {visit.supervisorNotes || 'تأیید شده توسط سرپرست منطقه.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Satisfaction Toggle */}
+      <div className="space-y-3 rounded-xl bg-white p-4 border border-[#E8E0D5]">
+        <p className="text-sm font-bold text-[#081C15]">آیا از این بازدید راضی بودید؟</p>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setSatisfied(true)}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-bold transition-colors ${
+              satisfied
+                ? 'border-[#1B4332] bg-[#F0F7F4] text-[#1B4332]'
+                : 'border-[#E8E0D5] text-[#5F5B55] hover:bg-[#FAF6F0]'
+            }`}
+          >
+            <ThumbsUp className="h-4 w-4" />
+            بله، راضی هستم
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSatisfied(false);
+              if (rating > 3) setRating(2);
+            }}
+            className={`inline-flex items-center justify-center gap-2 rounded-xl border py-2.5 text-xs font-bold transition-colors ${
+              !satisfied
+                ? 'border-[#C1121F] bg-red-50 text-[#C1121F]'
+                : 'border-[#E8E0D5] text-[#5F5B55] hover:bg-[#FAF6F0]'
+            }`}
+          >
+            <ThumbsDown className="h-4 w-4" />
+            نه، راضی نبودم
+          </button>
+        </div>
+
+        {!satisfied && (
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#C1121F]">
+              علت نارضایتی (الزامی برای پیگیری و اعزام اصلاحی رایگان):
+            </label>
+            <textarea
+              rows={2}
+              required
+              value={disputeReason}
+              onChange={(e) => setDisputeReason(e.target.value)}
+              placeholder="مثال: علف‌های هرز اطراف آلاچیق کامل تمیز نشده بودند."
+              className="w-full rounded-xl border border-red-200 px-3 py-2 text-xs outline-none focus:border-[#C1121F]"
+            />
+          </div>
+        )}
+
+        {/* 5-Star Rating */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <span className="text-xs font-semibold text-[#081C15]">امتیاز به کیفیت کار:</span>
+          <div className="flex items-center gap-1" dir="ltr">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => setRating(star)}
+                className="p-1 transition-transform hover:scale-110"
+                aria-label={`امتیاز ${star}`}
+              >
+                <Star
+                  className={`h-6 w-6 ${
+                    star <= rating
+                      ? 'fill-[#D4A574] text-[#D4A574]'
+                      : 'text-[#D8CFC2]'
+                  }`}
+                />
+              </button>
+            ))}
+            <span className="ml-2 text-xs font-bold text-[#1B4332] tabular-nums">
+              {toPersianDigits(rating)} / ۵
+            </span>
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-[#5F5B55]">
+            نظر شما درباره کیفیت کار و برخورد باغبان
+          </label>
+          <textarea
+            rows={2}
+            value={reviewText}
+            onChange={(e) => setReviewText(e.target.value)}
+            placeholder="تجربه خود را بنویسید تا به دیگر مالکان و ارتقای کیفیت تیم کمک کند..."
+            className="w-full rounded-xl border border-[#E8E0D5] px-3 py-2 text-xs outline-none focus:border-[#40916C]"
+          />
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#2D6A4F]"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            ثبت نظر
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+};
 
 export const CustomerPanel: React.FC = () => {
   const {
     state,
     currentUser,
     setActiveView,
-    logout,
     customerTab,
     setCustomerTab,
     toggleContractStatus,
     openCheckout,
-    customerApproveVisit,
     addPlant,
     addToCart,
     updateCartQty,
@@ -66,6 +264,7 @@ export const CustomerPanel: React.FC = () => {
   const [readingArticle, setReadingArticle] = useState<Article | null>(null);
   const [profileName, setProfileName] = useState(currentUser?.fullName || '');
   const [profileEmail, setProfileEmail] = useState(currentUser?.email || '');
+  const [preselectedGardenerId, setPreselectedGardenerId] = useState<string | undefined>();
 
   const myGardens = useMemo(
     () =>
@@ -99,6 +298,11 @@ export const CustomerPanel: React.FC = () => {
     [state.visits, currentUser],
   );
 
+  const myReferralsCount = useMemo(
+    () => state.referrals.filter((r) => r.referrerId === currentUser?.id).length,
+    [state.referrals, currentUser],
+  );
+
   const hasWithoutMaterialsContract = myContracts.some((c) => !c.withMaterials && c.status === 'active');
 
   const cartCount = state.cart.reduce((sum, ci) => sum + ci.quantity, 0);
@@ -109,13 +313,17 @@ export const CustomerPanel: React.FC = () => {
 
   const selectedGarden: Garden | undefined = myGardens.find((g) => g.id === selectedGardenId);
   const nextVisit = myVisits.find((v) => v.status === 'scheduled');
-  const awaitingMyApproval = myVisits.filter((v) => v.status === 'awaiting_customer');
+  const awaitingMyReview = myVisits.filter((v) => v.status === 'awaiting_customer');
 
-  const filteredProducts =
-    storeCat === 'all' ? state.products : state.products.filter((p) => p.category === storeCat);
+  const filteredProducts = useMemo(() => {
+    const active = state.products.filter((p) => p.active !== false);
+    return storeCat === 'all' ? active : active.filter((p) => p.category === storeCat);
+  }, [state.products, storeCat]);
 
   const navItems = [
     { id: 'overview', label: 'داشبورد', icon: Home },
+    { id: 'services', label: 'خدمات موردی', icon: Wrench },
+    { id: 'gardeners', label: 'باغبانان ما', icon: Users },
     { id: 'gardens', label: 'باغ‌های من', icon: Trees },
     { id: 'new-garden', label: 'ثبت باغ جدید', icon: Plus },
     { id: 'contracts', label: 'قراردادها', icon: FileText },
@@ -138,6 +346,30 @@ export const CustomerPanel: React.FC = () => {
     });
   };
 
+  const handleBookWithGardener = (gardenerId: string) => {
+    setPreselectedGardenerId(gardenerId);
+    setCustomerTab('services');
+  };
+
+  const copyReferralCode = () => {
+    const code = currentUser?.referralCode || 'BAGHITO-MR456';
+    navigator.clipboard?.writeText(code).catch(() => undefined);
+    pushToast(`کد معرفی ${code} کپی شد.`);
+  };
+
+  const storeFilterTabs: Array<{ id: 'all' | Product['category']; label: string }> = [
+    { id: 'all', label: 'همه' },
+    { id: 'fertilizer', label: 'کود' },
+    { id: 'pesticide', label: 'سم' },
+    { id: 'sapling', label: 'نهال' },
+    { id: 'flower', label: 'گل' },
+    { id: 'soil', label: 'خاک' },
+    { id: 'pot', label: 'گلدان' },
+    { id: 'tool', label: 'ابزار' },
+    { id: 'seed', label: 'بذر' },
+    { id: 'irrigation', label: 'آبیاری' },
+  ];
+
   return (
     <div className="min-h-screen bg-[#FAF6F0] lg:flex">
       {/* Sidebar */}
@@ -146,7 +378,12 @@ export const CustomerPanel: React.FC = () => {
           <button type="button" onClick={() => setActiveView('landing')}>
             <Logo size="sm" />
           </button>
-          <span className="text-xs font-medium text-[#5F5B55]">پنل مشتری</span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-[#5F5B55]">پنل مشتری</span>
+            <div className="lg:hidden">
+              <LogoutConfirmButton compact />
+            </div>
+          </div>
         </div>
 
         <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col lg:overflow-y-auto">
@@ -183,14 +420,7 @@ export const CustomerPanel: React.FC = () => {
             <ArrowRight className="h-3.5 w-3.5" />
             صفحه اصلی سایت
           </button>
-          <button
-            type="button"
-            onClick={logout}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#C1121F] hover:bg-red-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            خروج از حساب
-          </button>
+          <LogoutConfirmButton />
         </div>
       </aside>
 
@@ -207,11 +437,19 @@ export const CustomerPanel: React.FC = () => {
                 سلام، {currentUser?.fullName || 'مهمان'}
               </h1>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCustomerTab('services')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2D6A4F]"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                سفارش خدمت موردی
+              </button>
               <button
                 type="button"
                 onClick={() => setCartOpen(true)}
-                className="relative inline-flex items-center gap-2 rounded-lg border border-[#E8E0D5] bg-white px-3.5 py-2 text-sm font-medium text-[#1B4332] hover:bg-[#F0F7F4]"
+                className="relative inline-flex items-center gap-2 rounded-lg border border-[#E8E0D5] bg-white px-3.5 py-2 text-xs font-medium text-[#1B4332] hover:bg-[#F0F7F4]"
               >
                 <ShoppingCart className="h-4 w-4" />
                 سبد خرید
@@ -227,48 +465,11 @@ export const CustomerPanel: React.FC = () => {
           {/* OVERVIEW */}
           {customerTab === 'overview' && (
             <div className="space-y-6">
-              {awaitingMyApproval.length > 0 && (
-                <div className="rounded-2xl border border-[#D4A574] bg-[#F6EDE3] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-bold text-[#081C15]">
-                        گزارش بازدید در انتظار تأیید نهایی شما
-                      </p>
-                      <p className="mt-1 text-xs text-[#5F5B55]">
-                        تا زمانی که این گزارش را تأیید نکنید، مبلغ امانی آزاد نمی‌شود.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => customerApproveVisit(awaitingMyApproval[0].id)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      تأیید و آزادسازی وجه امانی
-                    </button>
-                  </div>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    {awaitingMyApproval[0].beforePhotoUrl && (
-                      <div className="overflow-hidden rounded-xl bg-white p-2">
-                        <img
-                          src={awaitingMyApproval[0].beforePhotoUrl}
-                          alt="قبل از بازدید"
-                          className="h-40 w-full rounded-lg object-cover"
-                        />
-                        <p className="mt-2 px-1 text-xs text-[#5F5B55]">عکس قبل از انجام کار</p>
-                      </div>
-                    )}
-                    {awaitingMyApproval[0].afterPhotoUrl && (
-                      <div className="overflow-hidden rounded-xl bg-white p-2">
-                        <img
-                          src={awaitingMyApproval[0].afterPhotoUrl}
-                          alt="بعد از بازدید"
-                          className="h-40 w-full rounded-lg object-cover"
-                        />
-                        <p className="mt-2 px-1 text-xs text-[#5F5B55]">عکس بعد از انجام کار</p>
-                      </div>
-                    )}
-                  </div>
+              {awaitingMyReview.length > 0 && (
+                <div className="space-y-4">
+                  {awaitingMyReview.map((v) => (
+                    <VisitReviewCard key={v.id} visit={v} />
+                  ))}
                 </div>
               )}
 
@@ -292,25 +493,32 @@ export const CustomerPanel: React.FC = () => {
                   ) : (
                     <p className="mt-3 text-lg font-semibold">بازدید فعالی در پیش نیست.</p>
                   )}
-                  <div className="mt-6 flex flex-wrap gap-3">
+                  <div className="mt-6 flex flex-wrap gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setCustomerTab('new-garden')}
-                      className="rounded-lg bg-[#D4A574] px-4 py-2 text-sm font-bold text-[#081C15]"
+                      onClick={() => setCustomerTab('services')}
+                      className="rounded-lg bg-[#D4A574] px-4 py-2 text-xs font-bold text-[#081C15]"
                     >
-                      ثبت باغ جدید
+                      رزرو خدمت موردی
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerTab('gardeners')}
+                      className="rounded-lg border border-white/40 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
+                    >
+                      مشاهده باغبانان
                     </button>
                     <button
                       type="button"
                       onClick={() => setCustomerTab('ai-diagnosis')}
-                      className="rounded-lg border border-white/40 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
+                      className="rounded-lg border border-white/40 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
                     >
                       تشخیص هوشمند گیاه
                     </button>
                     <button
                       type="button"
                       onClick={() => setCustomerTab('store')}
-                      className="rounded-lg border border-white/40 px-4 py-2 text-sm font-medium text-white hover:bg-white/10"
+                      className="rounded-lg border border-white/40 px-4 py-2 text-xs font-medium text-white hover:bg-white/10"
                     >
                       فروشگاه کود و ابزار
                     </button>
@@ -352,8 +560,8 @@ export const CustomerPanel: React.FC = () => {
                               {cnt.status === 'active'
                                 ? 'فعال'
                                 : cnt.status === 'paused'
-                                ? 'متوقف موقت'
-                                : 'پیش‌نویس'}
+                                  ? 'متوقف موقت'
+                                  : 'پیش‌نویس'}
                             </span>
                           </div>
                           <h3 className="mt-2 text-base font-bold text-[#081C15]">
@@ -385,6 +593,20 @@ export const CustomerPanel: React.FC = () => {
             </div>
           )}
 
+          {/* SINGLE SERVICES MENU */}
+          {customerTab === 'services' && (
+            <SingleServicesView
+              preselectedGardenerId={preselectedGardenerId}
+              onClearPreselectedGardener={() => setPreselectedGardenerId(undefined)}
+              onRequestNewGarden={() => setCustomerTab('new-garden')}
+            />
+          )}
+
+          {/* GARDENER DIRECTORY */}
+          {customerTab === 'gardeners' && (
+            <GardenerDirectoryView onBookWithGardener={handleBookWithGardener} />
+          )}
+
           {/* GARDENS LIST / DETAIL */}
           {customerTab === 'gardens' && !selectedGarden && (
             <div className="space-y-5">
@@ -408,7 +630,12 @@ export const CustomerPanel: React.FC = () => {
                     className="overflow-hidden rounded-2xl border border-[#E8E0D5] bg-white text-right transition-all hover:-translate-y-0.5 hover:border-[#40916C]"
                   >
                     {g.coverImage ? (
-                      <img src={g.coverImage} alt={g.name} className="h-44 w-full object-cover" />
+                      <img
+                        src={g.coverImage}
+                        alt={g.name}
+                        referrerPolicy="no-referrer"
+                        className="h-44 w-full object-cover"
+                      />
                     ) : (
                       <div className="flex h-44 items-center justify-center bg-[#F0F7F4] text-[#40916C]">
                         <MapPin className="h-8 w-8" />
@@ -443,7 +670,8 @@ export const CustomerPanel: React.FC = () => {
                   </button>
                   <h2 className="text-2xl font-bold text-[#081C15]">{selectedGarden.name}</h2>
                   <p className="mt-1 text-sm text-[#5F5B55]">
-                    {selectedGarden.region} · <span className="tabular-nums">{formatNumberFa(selectedGarden.areaM2)} متر مربع</span> ·{' '}
+                    {selectedGarden.region} ·{' '}
+                    <span className="tabular-nums">{formatNumberFa(selectedGarden.areaM2)} متر مربع</span> ·{' '}
                     {formatNumberFa(selectedGarden.treeCount)} درخت
                   </p>
                 </div>
@@ -454,7 +682,7 @@ export const CustomerPanel: React.FC = () => {
                   { id: 'info', label: 'اطلاعات باغ' },
                   { id: 'plants', label: 'گیاهان' },
                   { id: 'timeline', label: 'تاریخچه' },
-                  { id: 'reports', label: 'گزارش‌ها' },
+                  { id: 'reports', label: 'گزارش‌ها و نظردهی' },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -506,8 +734,8 @@ export const CustomerPanel: React.FC = () => {
                         {selectedGarden.hasIrrigation === 'yes'
                           ? 'دارد'
                           : selectedGarden.hasIrrigation === 'no'
-                          ? 'ندارد'
-                          : 'نامشخص'}
+                            ? 'ندارد'
+                            : 'نامشخص'}
                       </span>
                     </div>
                     <div className="flex justify-between border-b border-[#F0EBE3] pb-2">
@@ -593,8 +821,8 @@ export const CustomerPanel: React.FC = () => {
                                 {pl.health === 'healthy'
                                   ? 'سالم'
                                   : pl.health === 'attention'
-                                  ? 'نیازمند توجه'
-                                  : 'حساس'}
+                                    ? 'نیازمند توجه'
+                                    : 'حساس'}
                               </td>
                               <td className="p-4 text-[#5F5B55]">
                                 {pl.lastCareAction} · {formatPersianDate(pl.lastCareDate)}
@@ -620,8 +848,14 @@ export const CustomerPanel: React.FC = () => {
                             <div>
                               <p className="text-sm font-bold text-[#081C15]">{v.visitTypeFa}</p>
                               <p className="mt-1 text-xs text-[#5F5B55]">
-                                {formatPersianDate(v.scheduledDate)} · {v.gardenerNotes || 'در انتظار گزارش باغبان'}
+                                {formatPersianDate(v.scheduledDate)} ·{' '}
+                                {v.gardenerNotes || 'در انتظار گزارش باغبان'}
                               </p>
+                              {v.customerReview && (
+                                <p className="mt-1 text-xs text-[#1B4332]">
+                                  نظر شما ({toPersianDigits(v.customerRating || 5)}★): «{v.customerReview}»
+                                </p>
+                              )}
                             </div>
                             <span className={`text-xs font-semibold ${st.colorClass}`}>{st.label}</span>
                           </div>
@@ -632,25 +866,64 @@ export const CustomerPanel: React.FC = () => {
               )}
 
               {gardenDetailTab === 'reports' && (
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-5">
                   {state.visits
-                    .filter((v) => v.gardenId === selectedGarden.id && v.afterPhotoUrl)
+                    .filter((v) => v.gardenId === selectedGarden.id && v.status === 'awaiting_customer')
                     .map((v) => (
-                      <div key={v.id} className="rounded-2xl border border-[#E8E0D5] bg-white p-4 space-y-3">
-                        <p className="text-sm font-bold text-[#081C15]">
-                          {formatPersianDate(v.scheduledDate)} — {v.visitTypeFa}
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {v.beforePhotoUrl && (
-                            <img src={v.beforePhotoUrl} alt="قبل" className="h-32 w-full rounded-lg object-cover" />
-                          )}
-                          {v.afterPhotoUrl && (
-                            <img src={v.afterPhotoUrl} alt="بعد" className="h-32 w-full rounded-lg object-cover" />
+                      <VisitReviewCard key={v.id} visit={v} />
+                    ))}
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {state.visits
+                      .filter(
+                        (v) =>
+                          v.gardenId === selectedGarden.id &&
+                          v.afterPhotoUrl &&
+                          v.status !== 'awaiting_customer',
+                      )
+                      .map((v) => (
+                        <div
+                          key={v.id}
+                          className="rounded-2xl border border-[#E8E0D5] bg-white p-4 space-y-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-sm font-bold text-[#081C15]">
+                              {formatPersianDate(v.scheduledDate)} — {v.visitTypeFa}
+                            </p>
+                            {typeof v.customerRating === 'number' && (
+                              <span className="inline-flex items-center gap-1 rounded bg-[#FAF6F0] px-2 py-0.5 text-xs font-bold text-[#8C5E14] tabular-nums">
+                                {toPersianDigits(v.customerRating)}
+                                <Star className="h-3 w-3 fill-[#D4A574] text-[#D4A574]" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {v.beforePhotoUrl && (
+                              <img
+                                src={v.beforePhotoUrl}
+                                alt="قبل"
+                                referrerPolicy="no-referrer"
+                                className="h-32 w-full rounded-lg object-cover"
+                              />
+                            )}
+                            {v.afterPhotoUrl && (
+                              <img
+                                src={v.afterPhotoUrl}
+                                alt="بعد"
+                                referrerPolicy="no-referrer"
+                                className="h-32 w-full rounded-lg object-cover"
+                              />
+                            )}
+                          </div>
+                          <p className="text-xs leading-6 text-[#5F5B55]">{v.gardenerNotes}</p>
+                          {v.customerReview && (
+                            <div className="rounded-lg bg-[#F0F7F4] p-2.5 text-xs text-[#1B4332]">
+                              نظر شما: «{v.customerReview}»
+                            </div>
                           )}
                         </div>
-                        <p className="text-xs leading-6 text-[#5F5B55]">{v.gardenerNotes}</p>
-                      </div>
-                    ))}
+                      ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -675,7 +948,8 @@ export const CustomerPanel: React.FC = () => {
                   >
                     <div>
                       <p className="text-xs text-[#5F5B55] tabular-nums">
-                        {toPersianDigits(cnt.contractNumber)} · سررسید بعدی: {formatPersianDate(cnt.nextBillingDate)}
+                        {toPersianDigits(cnt.contractNumber)} · سررسید بعدی:{' '}
+                        {formatPersianDate(cnt.nextBillingDate)}
                       </p>
                       <h3 className="mt-1 text-lg font-bold text-[#081C15]">
                         {garden?.name || 'باغ'} — {pkg?.nameFa}
@@ -787,7 +1061,9 @@ export const CustomerPanel: React.FC = () => {
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-xl font-bold text-[#081C15]">فروشگاه کود، سم، نهال و ابزار</h2>
+                  <h2 className="text-xl font-bold text-[#081C15]">
+                    فروشگاه تخصصی کود، سم، نهال، خاک و تجهیزات
+                  </h2>
                   {hasWithoutMaterialsContract && (
                     <p className="mt-1 text-xs font-medium text-[#8C5E14]">
                       شما یک قرارداد «بدون مواد» فعال دارید — اقلام مصرفی پیشنهادی با ارسال به دزفول آماده خرید مستقیم است.
@@ -795,18 +1071,11 @@ export const CustomerPanel: React.FC = () => {
                   )}
                 </div>
                 <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#E8E0D5] bg-white p-1">
-                  {[
-                    { id: 'all', label: 'همه' },
-                    { id: 'fertilizer', label: 'کود' },
-                    { id: 'pesticide', label: 'سم' },
-                    { id: 'sapling', label: 'نهال' },
-                    { id: 'flower', label: 'گل' },
-                    { id: 'tool', label: 'ابزار' },
-                  ].map((tab) => (
+                  {storeFilterTabs.map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setStoreCat(tab.id as typeof storeCat)}
+                      onClick={() => setStoreCat(tab.id)}
                       className={`rounded-md px-3 py-1.5 text-xs font-semibold ${
                         storeCat === tab.id ? 'bg-[#1B4332] text-white' : 'text-[#5F5B55]'
                       }`}
@@ -824,7 +1093,12 @@ export const CustomerPanel: React.FC = () => {
                     className="flex flex-col overflow-hidden rounded-2xl border border-[#E8E0D5] bg-white"
                   >
                     {prd.imageUrl ? (
-                      <img src={prd.imageUrl} alt={prd.nameFa} className="h-44 w-full object-cover" />
+                      <img
+                        src={prd.imageUrl}
+                        alt={prd.nameFa}
+                        referrerPolicy="no-referrer"
+                        className="h-44 w-full object-cover"
+                      />
                     ) : (
                       <div className="flex h-44 items-center justify-center bg-[#FAF6F0] text-[#40916C]">
                         <ShoppingBag className="h-9 w-9" />
@@ -869,7 +1143,12 @@ export const CustomerPanel: React.FC = () => {
                     className="cursor-pointer overflow-hidden rounded-2xl border border-[#E8E0D5] bg-white hover:border-[#40916C]"
                   >
                     {art.imageUrl && (
-                      <img src={art.imageUrl} alt={art.titleFa} className="h-44 w-full object-cover" />
+                      <img
+                        src={art.imageUrl}
+                        alt={art.titleFa}
+                        referrerPolicy="no-referrer"
+                        className="h-44 w-full object-cover"
+                      />
                     )}
                     <div className="p-5">
                       <p className="text-xs text-[#5F5B55]">
@@ -928,6 +1207,33 @@ export const CustomerPanel: React.FC = () => {
               </div>
 
               <div className="space-y-5">
+                {/* Referral Box */}
+                <div className="rounded-2xl border border-[#D4A574] bg-[#FBF6EF] p-6 space-y-3">
+                  <div className="flex items-center gap-2 text-[#1B4332]">
+                    <Gift className="h-5 w-5 text-[#B89060]" />
+                    <h3 className="text-base font-bold">دعوت از دوستان (۱۰٪ تخفیف متقابل)</h3>
+                  </div>
+                  <p className="text-xs leading-6 text-[#5F5B55]">
+                    با ارسال کد معرفی اختصاصی خود به سایر باغ‌داران دزفول، دوست شما ۱۰٪ تخفیف ماه اول دریافت می‌کند و اعتبار هدیه روی تمدید اشتراک شما اعمال می‌شود.
+                  </p>
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E8E0D5] bg-white px-4 py-2.5">
+                    <span dir="ltr" className="font-mono text-sm font-bold text-[#1B4332]">
+                      {currentUser?.referralCode || 'BAGHITO-MR456'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copyReferralCode}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2D6A4F]"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      کپی کد
+                    </button>
+                  </div>
+                  <p className="text-xs text-[#1B4332] tabular-nums">
+                    تعداد معرفی‌های موفق شما: <strong>{formatNumberFa(myReferralsCount)} باغ‌دار</strong>
+                  </p>
+                </div>
+
                 <div className="rounded-2xl border border-[#E8E0D5] bg-white p-6 space-y-3">
                   <h3 className="text-base font-bold text-[#081C15]">تنظیمات اعلان‌ها</h3>
                   {[
@@ -935,7 +1241,10 @@ export const CustomerPanel: React.FC = () => {
                     { key: 'push' as const, label: 'اعلان لحظه‌ای داخل وب‌اپلیکیشن' },
                     { key: 'reportEmail' as const, label: 'ارسال فایل خلاصه گزارش ماهانه به ایمیل' },
                   ].map((item) => (
-                    <label key={item.key} className="flex items-center justify-between text-sm cursor-pointer">
+                    <label
+                      key={item.key}
+                      className="flex items-center justify-between text-sm cursor-pointer"
+                    >
                       <span>{item.label}</span>
                       <input
                         type="checkbox"
@@ -1060,10 +1369,7 @@ export const CustomerPanel: React.FC = () => {
               <h3 className="text-xl font-bold text-[#081C15]">{readingArticle.titleFa}</h3>
               <button
                 type="button"
-                onClick={() => {
-                  setReadingArticle(null);
-                  pushToast('مقاله بسته شد.', 'info');
-                }}
+                onClick={() => setReadingArticle(null)}
               >
                 <X className="h-5 w-5 text-[#5F5B55]" />
               </button>

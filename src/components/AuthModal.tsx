@@ -10,6 +10,7 @@ export const AuthModal: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
   const [otp, setOtp] = useState('');
+  const [referralCode, setReferralCode] = useState('');
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'login' | 'register'>(authMode);
 
@@ -40,7 +41,7 @@ export const AuthModal: React.FC = () => {
       setError('کد تأیید ۴ رقمی را وارد کنید (در حالت آزمایشی مثلاً ۱۲۳۴).');
       return;
     }
-    loginWithMobile(normalizeMobile(mobile), fullName);
+    loginWithMobile(normalizeMobile(mobile), fullName, referralCode);
   };
 
   return (
@@ -122,6 +123,22 @@ export const AuthModal: React.FC = () => {
                 className="w-full rounded-lg border border-[#E8E0D5] bg-white px-4 py-3 text-left text-sm tabular-nums outline-none focus:border-[#40916C] focus:ring-2 focus:ring-[#40916C]/20"
               />
             </div>
+
+            {mode === 'register' && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-[#1A1A1A]">
+                  کد معرف (اختیاری — ۱۰٪ تخفیف)
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={referralCode}
+                  onChange={(e) => setReferralCode(e.target.value)}
+                  placeholder="BAGHITO-MR456"
+                  className="w-full rounded-lg border border-[#E8E0D5] bg-white px-4 py-2.5 text-left text-sm uppercase outline-none focus:border-[#40916C]"
+                />
+              </div>
+            )}
 
             {error && <p className="text-xs font-medium text-[#C1121F]">{error}</p>}
 

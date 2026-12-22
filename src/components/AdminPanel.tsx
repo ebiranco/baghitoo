@@ -1,33 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   BarChart3,
+  CalendarOff,
+  ChevronRight,
+  Cpu,
   CreditCard,
   FileText,
-  LogOut,
+  Globe,
+  Map,
   MapPin,
+  Menu,
   RefreshCw,
   RotateCcw,
   Settings,
   ShieldCheck,
+  TrendingUp,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { PACKAGE_MIX_DATA, REVENUE_CHART_DATA } from '../data/seed';
 import { useBaghito } from '../lib/store';
 import {
+  formatAbsenceStatusFa,
   formatNumberFa,
   formatOrderStatusFa,
   formatPersianDate,
@@ -36,27 +32,38 @@ import {
   toPersianDigits,
 } from '../lib/format';
 import { Logo } from './Logo';
-import { DezfulMap } from './DezfulMap';
+import { LogoutConfirmButton } from './LogoutConfirmButton';
+import { AdminDashboardView } from './AdminDashboardView';
+import { AdminHealthView } from './AdminHealthView';
+import { AdminAcquisitionView } from './AdminAcquisitionView';
+import { AdminSettingsView } from './AdminSettingsView';
+import { AdminLiveMapView } from './AdminLiveMapView';
+import { AdminCoverageAreasView } from './AdminCoverageAreasView';
 import type { Payment, PaymentEvent } from '../types/baghito';
 
 type AdminTab =
   | 'dashboard'
+  | 'health'
+  | 'acquisition'
+  | 'live-map'
+  | 'coverage'
+  | 'settings-ai'
+  | 'settings-analytics'
   | 'users'
   | 'approvals'
   | 'contracts'
   | 'orders'
   | 'payments'
   | 'pricing'
-  | 'gardens'
   | 'disputes';
 
 export const AdminPanel: React.FC = () => {
   const {
     state,
     setActiveView,
-    logout,
     updateUserStatus,
     approveGardener,
+    reviewAbsence,
     toggleContractStatus,
     updatePackagePrice,
     updateProductPrice,
@@ -68,18 +75,15 @@ export const AdminPanel: React.FC = () => {
   } = useBaghito();
 
   const [tab, setTab] = useState<AdminTab>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userSearch, setUserSearch] = useState('');
   const [reconciling, setReconciling] = useState(false);
 
-  const mrrToman = useMemo(
-    () =>
-      state.contracts
-        .filter((c) => c.status === 'active')
-        .reduce((sum, c) => sum + rialToToman(c.monthlyPriceRial), 0),
-    [state.contracts],
-  );
-
   const pendingGardeners = state.users.filter((u) => u.status === 'pending_approval');
+  const reportedAbsences = state.absences.filter((a) => a.status === 'reported');
+  const openDisputesCount = state.disputes.filter((d) => d.status === 'open').length;
+
   const filteredUsers = state.users.filter(
     (u) =>
       u.fullName.includes(userSearch.trim()) ||
@@ -123,7 +127,6 @@ export const AdminPanel: React.FC = () => {
         verifiedAt: p.verifiedAt,
       }));
 
-      // Also resolve local pending seed payments if any
       const localStale = state.payments.filter((p) => p.status === 'pending');
       if (mapped.length > 0 || localStale.length > 0) {
         const localMapped: Payment[] = localStale.map((p) => ({
@@ -153,158 +156,184 @@ export const AdminPanel: React.FC = () => {
     }
   };
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'dashboard', label: 'داشبورد و گزارش‌ها', icon: BarChart3 },
-    { id: 'users', label: 'کاربران', icon: Users },
-    { id: 'approvals', label: `تأیید باغبان (${formatNumberFa(pendingGardeners.length)})`, icon: UserCheck },
-    { id: 'contracts', label: 'قراردادها', icon: FileText },
-    { id: 'orders', label: 'سفارش‌ها و بازپرداخت', icon: CreditCard },
-    { id: 'payments', label: 'پرداخت و تطبیق', icon: ShieldCheck },
-    { id: 'pricing', label: 'مدیریت قیمت‌ها', icon: Settings },
-    { id: 'gardens', label: 'نقشه باغ‌ها', icon: MapPin },
-    { id: 'disputes', label: 'اختلافات', icon: AlertTriangle },
+  const navGroups: Array<{
+    title: string;
+    items: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }>; count?: number }>;
+  }> = [
+    {
+      title: 'مدیریت اجرایی و تحلیل',
+      items: [
+        { id: 'dashboard', label: 'داشبورد مدیرعامل', icon: BarChart3 },
+        { id: 'health', label: 'سلامت سیستم', icon: Activity },
+        { id: 'acquisition', label: 'کانال‌های جذب', icon: TrendingUp },
+      ],
+    },
+    {
+      title: 'عملیات و نقشه دزفول',
+      items: [
+        { id: 'live-map', label: 'نقشه زنده عملیات', icon: Map },
+        { id: 'coverage', label: 'مناطق پوشش', icon: MapPin },
+        { id: 'approvals', label: 'تأیید باغبان و غیبت‌ها', icon: UserCheck, count: pendingGardeners.length + reportedAbsences.length },
+        { id: 'disputes', label: 'اختلافات و کیفیت', icon: AlertTriangle, count: openDisputesCount },
+      ],
+    },
+    {
+      title: 'مالی، کاربران و تنظیمات',
+      items: [
+        { id: 'users', label: 'کاربران', icon: Users },
+        { id: 'contracts', label: 'قراردادها', icon: FileText },
+        { id: 'orders', label: 'سفارش‌ها', icon: CreditCard },
+        { id: 'payments', label: 'پرداخت و تطبیق', icon: ShieldCheck },
+        { id: 'pricing', label: 'تعرفه‌ها و فروشگاه', icon: Settings },
+        { id: 'settings-ai', label: 'تنظیمات هوش مصنوعی', icon: Cpu },
+        { id: 'settings-analytics', label: 'تحلیل‌گرهای شخص ثالث', icon: Globe },
+      ],
+    },
   ];
+
+  const allNavItems = navGroups.flatMap((g) => g.items);
 
   return (
     <div className="min-h-screen bg-[#FAF6F0] lg:flex">
-      <aside className="flex flex-col border-b border-[#E8E0D5] bg-white lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-l">
-        <div className="flex h-16 items-center justify-between border-b border-[#E8E0D5] px-5">
+      {/* Mobile Header */}
+      <div className="flex h-16 items-center justify-between border-b border-[#E8E0D5] bg-white px-4 lg:hidden">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="rounded-lg border border-[#E8E0D5] p-2 text-[#1B4332]"
+            aria-label="منو"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
           <button type="button" onClick={() => setActiveView('landing')}>
             <Logo size="sm" />
           </button>
+        </div>
+        <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-[#5F5B55]">سوپر ادمین</span>
+          <LogoutConfirmButton compact />
+        </div>
+      </div>
+
+      {/* Sidebar (desktop + slide mobile) */}
+      <aside
+        className={`${
+          mobileMenuOpen ? 'block' : 'hidden'
+        } lg:flex lg:flex-col border-b border-[#E8E0D5] bg-white lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:border-b-0 lg:border-l transition-all ${
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-68'
+        }`}
+      >
+        <div className="hidden h-16 items-center justify-between border-b border-[#E8E0D5] px-4 lg:flex">
+          {!sidebarCollapsed && (
+            <button type="button" onClick={() => setActiveView('landing')}>
+              <Logo size="sm" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            className="rounded-lg p-1.5 text-[#5F5B55] hover:bg-[#FAF6F0]"
+            title={sidebarCollapsed ? 'باز کردن منو' : 'جمع کردن منو'}
+          >
+            <ChevronRight className={`h-4 w-4 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+          </button>
         </div>
 
-        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-1 lg:flex-col">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-sm font-medium whitespace-nowrap shrink-0 ${
-                  tab === item.id ? 'bg-[#1B4332] text-white' : 'text-[#4A4640] hover:bg-[#FAF6F0]'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </button>
-            );
-          })}
+        <nav className="flex-1 overflow-y-auto p-3 space-y-4">
+          {navGroups.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!sidebarCollapsed && (
+                <p className="px-3 text-[11px] font-semibold text-[#8A847B]">{group.title}</p>
+              )}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={`flex w-full items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#1B4332] text-white'
+                        : 'text-[#4A4640] hover:bg-[#FAF6F0] hover:text-[#1B4332]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!sidebarCollapsed && typeof item.count === 'number' && item.count > 0 && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                          active ? 'bg-white/20 text-white' : 'bg-[#F6EDE3] text-[#8C5E14]'
+                        }`}
+                      >
+                        {formatNumberFa(item.count)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="hidden border-t border-[#E8E0D5] p-4 space-y-2 lg:block">
-          <button
-            type="button"
-            onClick={resetDemoData}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#5F5B55] hover:bg-[#FAF6F0]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            بازنشانی داده‌های نمونه
-          </button>
-          <button
-            type="button"
-            onClick={logout}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#C1121F] hover:bg-red-50"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            خروج
-          </button>
+        <div className="border-t border-[#E8E0D5] p-3 space-y-1.5">
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={resetDemoData}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#5F5B55] hover:bg-[#FAF6F0]"
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+              بازنشانی داده‌های نمونه
+            </button>
+          )}
+          <LogoutConfirmButton compact={sidebarCollapsed} />
         </div>
       </aside>
 
-      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-6xl space-y-6">
-          <div className="border-b border-[#E8E0D5] pb-4">
-            <h1 className="text-xl font-bold text-[#081C15]">مدیریت یکپارچه پلتفرم باقیتو</h1>
-            <p className="mt-1 text-xs text-[#5F5B55]">پایش درآمد اشتراکی، تیم باغبانان، پرداخت‌های زرین‌پال و تعرفه‌ها</p>
+      {/* Main Content */}
+      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7 min-w-0">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8E0D5] pb-4">
+            <div>
+              <p className="text-xs text-[#5F5B55]">
+                پنل مدیریت ارشد باقیتو / {allNavItems.find((n) => n.id === tab)?.label}
+              </p>
+              <h1 className="mt-1 text-xl font-bold text-[#081C15]">
+                {allNavItems.find((n) => n.id === tab)?.label}
+              </h1>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveView('landing')}
+                className="rounded-lg border border-[#E8E0D5] bg-white px-3.5 py-2 text-xs font-semibold text-[#1B4332] hover:bg-[#F0F7F4]"
+              >
+                مشاهده سایت عمومی
+              </button>
+            </div>
           </div>
 
-          {tab === 'dashboard' && (
-            <div className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-5">
-                  <p className="text-xs text-[#5F5B55]">درآمد تکرارشونده ماهانه (MRR)</p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#1B4332] tabular-nums">
-                    {formatToman(mrrToman)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-5">
-                  <p className="text-xs text-[#5F5B55]">قراردادهای فعال</p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#1B4332] tabular-nums">
-                    {formatNumberFa(state.contracts.filter((c) => c.status === 'active').length)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-5">
-                  <p className="text-xs text-[#5F5B55]">بازدیدهای تأییدشده</p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#1B4332] tabular-nums">
-                    {formatNumberFa(state.visits.filter((v) => v.status === 'customer_approved').length)}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-5">
-                  <p className="text-xs text-[#5F5B55]">نرخ ریزش ماهانه (Churn)</p>
-                  <p className="mt-2 text-2xl font-extrabold text-[#40916C] tabular-nums">۲.۱٪</p>
-                </div>
-              </div>
-
-              <div className="grid gap-6 lg:grid-cols-12">
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-6 lg:col-span-8">
-                  <h2 className="text-base font-bold text-[#081C15]">روند درآمد ۶ ماه اخیر (میلیون تومان)</h2>
-                  <div className="mt-4 h-[280px] w-full" dir="ltr">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={REVENUE_CHART_DATA}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E8E0D5" />
-                        <XAxis dataKey="month" tick={{ fill: '#5F5B55', fontSize: 12 }} />
-                        <YAxis tick={{ fill: '#5F5B55', fontSize: 12 }} />
-                        <Tooltip
-                          formatter={(val) => [`${val} میلیون تومان`, 'درآمد']}
-                          contentStyle={{ borderRadius: 12, borderColor: '#E8E0D5' }}
-                        />
-                        <Bar dataKey="revenueMillion" fill="#1B4332" radius={[8, 8, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-6 lg:col-span-4">
-                  <h2 className="text-base font-bold text-[#081C15]">سهم بسته‌های اشتراک</h2>
-                  <div className="mt-4 h-[220px] w-full" dir="ltr">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={PACKAGE_MIX_DATA}
-                          dataKey="count"
-                          nameKey="name"
-                          innerRadius={52}
-                          outerRadius={82}
-                          paddingAngle={3}
-                        >
-                          {PACKAGE_MIX_DATA.map((entry) => (
-                            <Cell key={entry.name} fill={entry.color} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(val) => [`${val} اشتراک`, 'تعداد']} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div className="mt-2 space-y-1.5 text-xs">
-                    {PACKAGE_MIX_DATA.map((item) => (
-                      <div key={item.name} className="flex justify-between">
-                        <span className="text-[#4A4640]">{item.name}</span>
-                        <span className="font-bold tabular-nums">{formatNumberFa(item.count)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {tab === 'dashboard' && <AdminDashboardView />}
+          {tab === 'health' && <AdminHealthView onGoToPayments={() => setTab('payments')} />}
+          {tab === 'acquisition' && <AdminAcquisitionView />}
+          {tab === 'live-map' && <AdminLiveMapView />}
+          {tab === 'coverage' && <AdminCoverageAreasView />}
+          {tab === 'settings-ai' && <AdminSettingsView key="ai" initialTab="ai" />}
+          {tab === 'settings-analytics' && <AdminSettingsView key="analytics" initialTab="analytics" />}
 
           {tab === 'users' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-bold text-[#081C15]">مدیریت کاربران</h2>
+                <h2 className="text-lg font-bold text-[#081C15]">مدیریت کاربران ({formatNumberFa(filteredUsers.length)})</h2>
                 <input
                   type="text"
                   value={userSearch}
@@ -320,6 +349,7 @@ export const AdminPanel: React.FC = () => {
                       <th className="p-4">نام</th>
                       <th className="p-4">موبایل</th>
                       <th className="p-4">نقش</th>
+                      <th className="p-4">منطقه / شهر</th>
                       <th className="p-4">وضعیت</th>
                       <th className="p-4 text-left">اقدام</th>
                     </tr>
@@ -333,17 +363,18 @@ export const AdminPanel: React.FC = () => {
                           {u.role === 'customer'
                             ? 'مشتری'
                             : u.role === 'gardener'
-                            ? 'باغبان'
-                            : u.role === 'supervisor'
-                            ? 'سرپرست'
-                            : 'سوپر ادمین'}
+                              ? 'باغبان'
+                              : u.role === 'supervisor'
+                                ? 'سرپرست'
+                                : 'سوپر ادمین'}
                         </td>
+                        <td className="p-4 text-xs text-[#5F5B55]">{u.region || u.city}</td>
                         <td className="p-4">
                           {u.status === 'active'
                             ? 'فعال'
                             : u.status === 'suspended'
-                            ? 'تعلیق‌شده'
-                            : 'در انتظار تأیید'}
+                              ? 'تعلیق‌شده'
+                              : 'در انتظار تأیید'}
                         </td>
                         <td className="p-4 text-left">
                           {u.role !== 'admin' && (
@@ -367,45 +398,106 @@ export const AdminPanel: React.FC = () => {
           )}
 
           {tab === 'approvals' && (
-            <div className="space-y-4">
-              <h2 className="text-lg font-bold text-[#081C15]">درخواست‌های همکاری باغبانان بازنشسته</h2>
-              {pendingGardeners.length === 0 ? (
-                <div className="rounded-2xl border border-[#E8E0D5] bg-white p-8 text-center text-sm text-[#5F5B55]">
-                  درخواست جدیدی در انتظار بررسی نیست.
-                </div>
-              ) : (
-                pendingGardeners.map((g) => (
-                  <div
-                    key={g.id}
-                    className="rounded-2xl border border-[#E8E0D5] bg-white p-6 flex flex-wrap items-center justify-between gap-4"
-                  >
-                    <div>
-                      <h3 className="text-base font-bold text-[#081C15]">{g.fullName}</h3>
-                      <p className="mt-1 text-xs text-[#5F5B55]">
-                        منطقه {g.region} · {formatNumberFa(g.experienceYears || 0)} سال سابقه ·{' '}
-                        {g.skills?.join('، ')}
-                      </p>
-                      <p className="mt-2 text-sm text-[#4A4640]">{g.bio}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => approveGardener(g.id, true)}
-                        className="rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
-                      >
-                        تأیید و فعال‌سازی
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => approveGardener(g.id, false)}
-                        className="rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-[#C1121F]"
-                      >
-                        رد درخواست
-                      </button>
-                    </div>
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <h2 className="text-lg font-bold text-[#081C15]">درخواست‌های همکاری باغبانان بازنشسته</h2>
+                {pendingGardeners.length === 0 ? (
+                  <div className="rounded-2xl border border-[#E8E0D5] bg-white p-8 text-center text-sm text-[#5F5B55]">
+                    درخواست جدیدی در انتظار بررسی نیست.
                   </div>
-                ))
-              )}
+                ) : (
+                  pendingGardeners.map((g) => (
+                    <div
+                      key={g.id}
+                      className="rounded-2xl border border-[#E8E0D5] bg-white p-6 flex flex-wrap items-center justify-between gap-4"
+                    >
+                      <div>
+                        <h3 className="text-base font-bold text-[#081C15]">{g.fullName}</h3>
+                        <p className="mt-1 text-xs text-[#5F5B55]">
+                          منطقه {g.region} · {formatNumberFa(g.experienceYears || 0)} سال سابقه ·{' '}
+                          {g.skills?.join('، ')}
+                        </p>
+                        <p className="mt-2 text-sm text-[#4A4640]">{g.bio}</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => approveGardener(g.id, true)}
+                          className="rounded-lg bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white"
+                        >
+                          تأیید و فعال‌سازی
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => approveGardener(g.id, false)}
+                          className="rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-[#C1121F]"
+                        >
+                          رد درخواست
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <CalendarOff className="h-5 w-5 text-[#8C5E14]" />
+                  <h2 className="text-lg font-bold text-[#081C15]">اعلام‌های عدم حضور و مرخصی تیم</h2>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-[#E8E0D5] bg-white">
+                  <table className="w-full min-w-[680px] text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E8E0D5] text-right text-xs text-[#5F5B55]">
+                        <th className="p-4">همکار</th>
+                        <th className="p-4">تاریخ غیبت</th>
+                        <th className="p-4">علت و توضیح</th>
+                        <th className="p-4">وضعیت</th>
+                        <th className="p-4 text-left">اقدام</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F0EBE3]">
+                      {state.absences.map((ab) => {
+                        const staff = state.users.find((u) => u.id === ab.userId);
+                        const st = formatAbsenceStatusFa(ab.status);
+                        return (
+                          <tr key={ab.id}>
+                            <td className="p-4 font-semibold text-[#081C15]">
+                              {staff?.fullName || 'باغبان'} ({ab.userRole === 'supervisor' ? 'سرپرست' : 'باغبان'})
+                            </td>
+                            <td className="p-4 tabular-nums">{formatPersianDate(ab.date)}</td>
+                            <td className="p-4 text-xs text-[#4A4640]">
+                              <span className="font-bold">{ab.reason}</span>
+                              {ab.note && ` — ${ab.note}`}
+                            </td>
+                            <td className={`p-4 text-xs font-bold ${st.colorClass}`}>{st.label}</td>
+                            <td className="p-4 text-left">
+                              {ab.status === 'reported' && (
+                                <div className="inline-flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => reviewAbsence(ab.id, 'approved')}
+                                    className="rounded-lg bg-[#1B4332] px-3 py-1.5 text-xs font-semibold text-white"
+                                  >
+                                    تأیید
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => reviewAbsence(ab.id, 'rejected')}
+                                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-[#C1121F]"
+                                  >
+                                    رد
+                                  </button>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
@@ -432,7 +524,13 @@ export const AdminPanel: React.FC = () => {
                           {formatToman(rialToToman(c.monthlyPriceRial))}
                         </td>
                         <td className="p-4">
-                          {c.status === 'active' ? 'فعال' : c.status === 'paused' ? 'متوقف' : 'پیش‌نویس'}
+                          {c.status === 'active'
+                            ? 'فعال'
+                            : c.status === 'paused'
+                              ? 'متوقف'
+                              : c.status === 'past_due'
+                                ? 'معوق'
+                                : 'پیش‌نویس'}
                         </td>
                         <td className="p-4 text-left">
                           <button
@@ -534,10 +632,10 @@ export const AdminPanel: React.FC = () => {
                           {p.status === 'verified'
                             ? 'تأیید شده'
                             : p.status === 'pending'
-                            ? 'معلق (در صف تطبیق)'
-                            : p.status === 'refunded'
-                            ? 'مرجوع شده'
-                            : 'ناموفق'}
+                              ? 'معلق (در صف تطبیق)'
+                              : p.status === 'refunded'
+                                ? 'مرجوع شده'
+                                : 'ناموفق'}
                         </td>
                       </tr>
                     ))}
@@ -642,33 +740,15 @@ export const AdminPanel: React.FC = () => {
             </div>
           )}
 
-          {tab === 'gardens' && (
-            <div className="space-y-4">
-              <h2 className="text-lg font-bold text-[#081C15]">نقشه پراکندگی باغ‌های ثبت‌شده در دزفول</h2>
-              <DezfulMap
-                heightClass="h-[460px]"
-                zoom={12}
-                pins={state.gardens.map((g) => ({
-                  id: g.id,
-                  lat: g.location.lat,
-                  lng: g.location.lng,
-                  titleFa: g.name,
-                  subtitleFa: `${g.region} · ${formatNumberFa(g.areaM2)} متر مربع`,
-                  color: '#1B4332',
-                }))}
-              />
-            </div>
-          )}
-
           {tab === 'disputes' && (
             <div className="space-y-4">
-              <h2 className="text-lg font-bold text-[#081C15]">اختلافات و پیگیری کیفیت</h2>
+              <h2 className="text-lg font-bold text-[#081C15]">اختلافات و پیگیری کیفیت بازدیدها</h2>
               {state.disputes.map((d) => (
                 <div key={d.id} className="rounded-2xl border border-[#E8E0D5] bg-white p-6 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-base font-bold text-[#081C15]">{d.gardenName}</h3>
-                    <span className="text-xs font-semibold text-[#8C5E14]">
-                      {d.status === 'open' ? 'باز' : 'حل‌شده'}
+                    <span className={`text-xs font-semibold ${d.status === 'open' ? 'text-[#C1121F]' : 'text-[#2D6A4F]'}`}>
+                      {d.status === 'open' ? 'باز (نیازمند پیگیری)' : 'حل‌شده'}
                     </span>
                   </div>
                   <p className="text-sm text-[#1A1A1A]">{d.summaryFa}</p>

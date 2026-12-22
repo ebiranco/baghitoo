@@ -1,4 +1,12 @@
-import type { LatLng, Order, Package, Visit } from '../types/baghito';
+import type {
+  AcquisitionSource,
+  LatLng,
+  Order,
+  Package,
+  Product,
+  ServiceCategoryCode,
+  Visit,
+} from '../types/baghito';
 
 const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
 
@@ -61,9 +69,6 @@ export function calculatePackagePrice(
   };
 }
 
-/**
- * Calculates approximate polygon area in square meters using geodesic projection
- */
 export function calculatePolygonAreaM2(points: LatLng[]): number {
   if (points.length < 3) return 0;
   const earthRadius = 6378137;
@@ -79,6 +84,21 @@ export function calculatePolygonAreaM2(points: LatLng[]): number {
     sum += coords[i].x * coords[j].y - coords[j].x * coords[i].y;
   }
   return Math.max(10, Math.round(Math.abs(sum) / 2));
+}
+
+export function isPointInPolygon(pt: LatLng, polygon: LatLng[]): boolean {
+  if (polygon.length < 3) return false;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].lat;
+    const yi = polygon[i].lng;
+    const xj = polygon[j].lat;
+    const yj = polygon[j].lng;
+    const intersect =
+      yi > pt.lng !== yj > pt.lng && pt.lat < ((xj - xi) * (pt.lng - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
 }
 
 export function formatOrderStatusFa(status: Order['status']): { label: string; colorClass: string } {
@@ -122,9 +142,11 @@ export function formatVisitStatusFa(status: Visit['status']): { label: string; c
     case 'rejected':
       return { label: 'رد شده برای اصلاح', colorClass: 'text-[#C1121F]' };
     case 'awaiting_customer':
-      return { label: 'در انتظار تأیید مالک', colorClass: 'text-[#1B4332]' };
+      return { label: 'در انتظار نظر و امتیاز مالک', colorClass: 'text-[#1B4332]' };
     case 'customer_approved':
-      return { label: 'تأیید نهایی و آزادسازی وجه', colorClass: 'text-[#1B4332]' };
+      return { label: 'تکمیل و رضایت ثبت‌شده', colorClass: 'text-[#1B4332]' };
+    case 'customer_disputed':
+      return { label: 'ثبت نارضایتی / در حال بررسی', colorClass: 'text-[#C1121F]' };
   }
 }
 
@@ -160,7 +182,7 @@ export function formatGroundTypeFa(type: 'lawn' | 'paved' | 'mixed'): string {
   return 'ترکیبی';
 }
 
-export function formatCategoryFa(cat: 'fertilizer' | 'pesticide' | 'sapling' | 'flower' | 'tool'): string {
+export function formatCategoryFa(cat: Product['category']): string {
   switch (cat) {
     case 'fertilizer':
       return 'کود';
@@ -169,8 +191,86 @@ export function formatCategoryFa(cat: 'fertilizer' | 'pesticide' | 'sapling' | '
     case 'sapling':
       return 'نهال';
     case 'flower':
-      return 'گل';
+      return 'گل و گیاه';
+    case 'soil':
+      return 'خاک و بستر';
+    case 'pot':
+      return 'گلدان';
     case 'tool':
       return 'ابزار';
+    case 'seed':
+      return 'بذر';
+    case 'irrigation':
+      return 'آبیاری';
   }
+}
+
+export const SERVICE_CATEGORY_LABELS: Record<ServiceCategoryCode, string> = {
+  routine: 'نگهداری دوره‌ای',
+  pruning: 'هرس و پاکسازی',
+  planting_design: 'کاشت و طراحی',
+  irrigation: 'آبیاری قطره‌ای',
+  pest_control: 'سمپاشی و کنترل آفات',
+  fertilization: 'کوددهی و تغذیه',
+  decorative: 'فضای سبز دکوراتیو',
+  equipment: 'نصب و تعمیر تجهیزات',
+  special: 'خدمات خاص',
+};
+
+export function formatAcquisitionSourceFa(source?: AcquisitionSource): string {
+  switch (source) {
+    case 'direct':
+      return 'ورود مستقیم';
+    case 'organic':
+      return 'جستجوی گوگل (ارگانیک)';
+    case 'paid_google':
+      return 'تبلیغات کلیکی گوگل';
+    case 'instagram':
+      return 'اینستاگرام';
+    case 'whatsapp':
+      return 'واتساپ';
+    case 'referral':
+      return 'معرفی دوستان';
+    case 'sms_campaign':
+      return 'کمپین پیامکی';
+    case 'billboard_qr':
+      return 'بیلبورد و کیوآرکد';
+    case 'email':
+      return 'ایمیل';
+    case 'offline_event':
+      return 'معرفی حضوری';
+    default:
+      return 'سایر کانال‌ها';
+  }
+}
+
+export function formatAbsenceStatusFa(status: 'reported' | 'approved' | 'rejected'): {
+  label: string;
+  colorClass: string;
+} {
+  if (status === 'approved') return { label: 'تأیید شده', colorClass: 'text-[#1B4332]' };
+  if (status === 'rejected') return { label: 'رد شده', colorClass: 'text-[#C1121F]' };
+  return { label: 'ثبت‌شده', colorClass: 'text-[#8C5E14]' };
+}
+
+export function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>): void {
+  const escape = (val: string | number) => {
+    const str = String(val ?? '');
+    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  };
+  const csvContent =
+    '\uFEFF' +
+    [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

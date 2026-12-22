@@ -131,7 +131,7 @@ export const CheckoutModal: React.FC = () => {
         eventType: outcome === 'verified' ? 'verified' : outcome === 'pending' ? 'verify_error' : 'failed',
         messageFa:
           outcome === 'verified'
-            ? `پرداخت سفارش ${checkoutReq.orderNumber} تأیید و در حساب امانی ثبت شد.`
+            ? `پرداخت سفارش ${checkoutReq.orderNumber} تأیید و سفارش با موفقیت فعال شد.`
             : outcome === 'pending'
             ? 'تراکنش در صف تطبیق خودکار قرار گرفت.'
             : 'پرداخت ناموفق یا توسط کاربر لغو شد.',
@@ -162,7 +162,7 @@ export const CheckoutModal: React.FC = () => {
         <div className="flex items-center justify-between border-b border-[#E8E0D5] pb-4">
           <div className="flex items-center gap-2 text-[#1B4332]">
             <ShieldCheck className="h-5 w-5" />
-            <h3 className="text-lg font-bold">پرداخت امن امانی</h3>
+            <h3 className="text-lg font-bold">پرداخت آنلاین زرین‌پال</h3>
           </div>
           <button
             type="button"
@@ -224,7 +224,7 @@ export const CheckoutModal: React.FC = () => {
             </div>
 
             <p className="text-xs leading-6 text-[#5F5B55]">
-              مبلغ پرداختی تا زمان تأیید گزارش بازدید توسط سرپرست و مالک باغ در حساب امانی باقی می‌ماند.
+              پرداخت به‌صورت مستقیم و امن از طریق درگاه زرین‌پال انجام می‌شود. کیفیت تمام بازدیدها تحت ضمانت بازبینی سرپرست است.
             </p>
 
             {error && <p className="text-xs font-medium text-[#C1121F]">{error}</p>}
@@ -296,7 +296,7 @@ export const CheckoutModal: React.FC = () => {
                   شماره پیگیری بانکی: {refId ? toPersianDigits(refId) : '—'}
                 </p>
                 <p className="text-xs text-[#5F5B55]">
-                  مبلغ در حساب امانی ثبت شد و برنامه بازدید یا ارسال سفارش فعال گردید.
+                  پرداخت با موفقیت ثبت شد و برنامه بازدید یا ارسال سفارش شما هم‌اکنون فعال گردید.
                 </p>
               </>
             )}

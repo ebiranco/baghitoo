@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, LocateFixed, Search } from 'lucide-react';
-import { DEZFUL_REGIONS } from '../data/seed';
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, LocateFixed, Search, Star } from 'lucide-react';
 import { useBaghito } from '../lib/store';
-import { calculatePackagePrice, formatNumberFa, formatToman } from '../lib/format';
+import { calculatePackagePrice, formatNumberFa, formatToman, toPersianDigits } from '../lib/format';
 import { DezfulMap } from './DezfulMap';
 import type { LatLng } from '../types/baghito';
 
@@ -11,19 +10,29 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
     state,
     currentUser,
     preferredPackageCode,
+    checkLocationCovered,
     addGarden,
     createSubscriptionOrder,
     openCheckout,
     pushToast,
   } = useBaghito();
 
+  const activeAreas = useMemo(
+    () => state.coverageAreas.filter((a) => a.isActive),
+    [state.coverageAreas],
+  );
+
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [mapMode, setMapMode] = useState<'pick-pin' | 'draw-polygon'>('pick-pin');
   const [searchQuery, setSearchQuery] = useState('');
-  const [pin, setPin] = useState<LatLng>({ lat: 32.4268, lng: 48.4365 });
+  const [pin, setPin] = useState<LatLng>(
+    activeAreas[0]?.center || { lat: 32.4268, lng: 48.4365 },
+  );
   const [polygon, setPolygon] = useState<LatLng[]>([]);
-  const [region, setRegion] = useState('بن‌جعفر');
-  const [address, setAddress] = useState('دزفول، جاده بن‌جعفر');
+  const [region, setRegion] = useState(activeAreas[0]?.nameFa || 'بن‌جعفر');
+  const [address, setAddress] = useState(
+    `دزفول، جاده ${activeAreas[0]?.nameFa || 'بن‌جعفر'}`,
+  );
   const [gardenName, setGardenName] = useState('');
   const [areaM2, setAreaM2] = useState(500);
   const [hasIrrigation, setHasIrrigation] = useState<'yes' | 'no' | 'unknown'>('yes');
@@ -33,11 +42,26 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
   const [hasKids, setHasKids] = useState(false);
   const [entryNote, setEntryNote] = useState('');
 
-  // Package selection on step 3
+  // Package & Preferred Gardener selection on step 3
   const defaultPkg =
     state.packages.find((p) => p.code === (preferredPackageCode || 'standard')) || state.packages[1];
   const [selectedPkgId, setSelectedPkgId] = useState(defaultPkg.id);
   const [withMaterials, setWithMaterials] = useState(true);
+  const [preferredGardenerId, setPreferredGardenerId] = useState<string>('');
+
+  const activeGardeners = useMemo(
+    () => state.users.filter((u) => u.role === 'gardener' && u.status === 'active'),
+    [state.users],
+  );
+
+  // Check if selected pin/region lies inside an active coverage zone
+  const coverageStatus = useMemo(
+    () => checkLocationCovered(pin, undefined),
+    [checkLocationCovered, pin],
+  );
+  const selectedRegionArea = state.coverageAreas.find((a) => a.nameFa === region);
+  const isLocationCovered =
+    coverageStatus.covered || Boolean(selectedRegionArea && selectedRegionArea.isActive);
 
   const approxTreeCount = treeBand === '0-5' ? 4 : treeBand === '6-15' ? 12 : 20;
 
@@ -46,12 +70,20 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          setPin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          pushToast('موقعیت GPS ثبت شد. اکنون محدوده باغ را روی نقشه بکشید.');
+          const nextPt = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          setPin(nextPt);
+          const check = checkLocationCovered(nextPt);
+          if (check.covered && check.area) {
+            setRegion(check.area.nameFa);
+            pushToast(`موقعیت GPS در محدوده «${check.area.nameFa}» ثبت شد.`);
+          } else {
+            pushToast('موقعیت GPS ثبت شد، اما خارج از مناطق فعال باقیتو است.', 'error');
+          }
         },
         () => {
-          setPin({ lat: 32.4268, lng: 48.4365 });
-          pushToast('دسترسی GPS در مرورگر محدود است؛ موقعیت نمونه بن‌جعفر انتخاب شد.', 'info');
+          const fallback = activeAreas[0]?.center || { lat: 32.4268, lng: 48.4365 };
+          setPin(fallback);
+          pushToast('دسترسی GPS در مرورگر محدود است؛ موقعیت نمونه روی نقشه تنظیم شد.', 'info');
         },
         { timeout: 5000 },
       );
@@ -59,18 +91,44 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
   };
 
   const handleRegionSearch = () => {
-    const match = DEZFUL_REGIONS.find((r) => searchQuery.includes(r.nameFa) || r.nameFa.includes(searchQuery.trim()));
+    const q = searchQuery.trim();
+    const match = state.coverageAreas.find(
+      (r) => q.includes(r.nameFa) || r.nameFa.includes(q),
+    );
     if (match) {
       setRegion(match.nameFa);
       setPin(match.center);
       setAddress(`دزفول، منطقه ${match.nameFa}`);
-      pushToast(`نقشه روی منطقه ${match.nameFa} تنظیم شد.`);
+      if (!match.isActive) {
+        pushToast('منطقه شما هنوز پوشش داده نمی‌شود', 'error');
+      } else {
+        pushToast(`نقشه روی منطقه تحت پوشش ${match.nameFa} تنظیم شد.`);
+      }
     } else {
-      pushToast('نام منطقه دزفول را جستجو کنید (بن‌جعفر، شمس‌آباد، صفی‌آباد، شهرک منتظری).', 'info');
+      pushToast(
+        'منطقه موردنظر در لیست مناطق فعال یافت نشد (بن‌جعفر، شمس‌آباد، صفی‌آباد، شهرک منتظری، مرکز شهر).',
+        'info',
+      );
+    }
+  };
+
+  const handlePinPick = (pt: LatLng) => {
+    setPin(pt);
+    const check = checkLocationCovered(pt);
+    if (check.covered && check.area) {
+      setRegion(check.area.nameFa);
+    } else {
+      // Allow testing out-of-coverage coordinates visibly
+      setRegion('خارج از محدوده پوشش');
     }
   };
 
   const handleSaveAndSubscribe = (subscribeNow: boolean) => {
+    if (!isLocationCovered) {
+      pushToast('منطقه شما هنوز پوشش داده نمی‌شود', 'error');
+      setStep(1);
+      return;
+    }
     if (gardenName.trim().length < 2) {
       pushToast('لطفاً یک نام برای باغ وارد کنید.', 'error');
       return;
@@ -100,6 +158,7 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
         packageId: pkg.id,
         withMaterials,
         monthlyPriceRial: pricing.totalRial,
+        preferredGardenerId: preferredGardenerId || undefined,
       });
       onComplete();
       openCheckout({
@@ -124,10 +183,10 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
         <p className="mt-1 text-sm text-[#5F5B55]">
           مرحله {formatNumberFa(step)} از ۳ —{' '}
           {step === 1
-            ? 'تعیین موقعیت و ترسیم محدوده روی نقشه'
+            ? 'تعیین موقعیت و بررسی پوشش منطقه‌ای'
             : step === 2
-            ? 'تکمیل مشخصات فنی باغ'
-            : 'بازبینی و انتخاب بسته اشتراک'}
+              ? 'تکمیل مشخصات فنی باغ'
+              : 'بازبینی، انتخاب باغبان ترجیحی و بسته اشتراک'}
         </p>
       </div>
 
@@ -141,13 +200,19 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
           <button
             key={s.n}
             type="button"
-            onClick={() => setStep(s.n as 1 | 2 | 3)}
+            onClick={() => {
+              if (s.n > 1 && !isLocationCovered) {
+                pushToast('منطقه شما هنوز پوشش داده نمی‌شود', 'error');
+                return;
+              }
+              setStep(s.n as 1 | 2 | 3);
+            }}
             className={`rounded-lg py-2.5 text-xs font-semibold transition-colors ${
               step === s.n
                 ? 'bg-[#1B4332] text-white'
                 : step > s.n
-                ? 'bg-[#F0F7F4] text-[#1B4332]'
-                : 'bg-white text-[#5F5B55] border border-[#E8E0D5]'
+                  ? 'bg-[#F0F7F4] text-[#1B4332]'
+                  : 'bg-white text-[#5F5B55] border border-[#E8E0D5]'
             }`}
           >
             {s.label}
@@ -185,6 +250,18 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
             </div>
           </div>
 
+          {!isLocationCovered && (
+            <div className="flex items-start gap-3 rounded-xl border border-[#C1121F] bg-red-50 p-4 text-sm text-[#C1121F]">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <p className="font-bold">منطقه شما هنوز پوشش داده نمی‌شود</p>
+                <p className="mt-1 text-xs text-[#7F1D1D]">
+                  پین انتخاب‌شده روی نقشه خارج از محدوده‌های فعال باقیتو در دزفول است. لطفاً پین را داخل محدوده‌های سبز رنگ قرار دهید یا یکی از مناطق فعال را از فهرست پایین انتخاب کنید.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex rounded-lg bg-[#FAF6F0] p-1">
               <button
@@ -213,13 +290,27 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
 
           <DezfulMap
             center={pin}
-            zoom={15}
+            zoom={13}
             heightClass="h-[400px]"
             mode={mapMode}
             defaultLayer="satellite"
             polygon={polygon}
-            pins={[{ id: 'new_pin', lat: pin.lat, lng: pin.lng, titleFa: 'موقعیت باغ شما', color: '#D4A574' }]}
-            onPinChange={(pt) => setPin(pt)}
+            coveragePolygons={state.coverageAreas.map((a) => ({
+              id: a.id,
+              nameFa: a.nameFa,
+              polygon: a.polygon,
+              isActive: a.isActive,
+            }))}
+            pins={[
+              {
+                id: 'new_pin',
+                lat: pin.lat,
+                lng: pin.lng,
+                titleFa: isLocationCovered ? 'موقعیت باغ شما (تحت پوشش)' : 'خارج از محدوده پوشش',
+                color: isLocationCovered ? '#D4A574' : '#C1121F',
+              },
+            ]}
+            onPinChange={handlePinPick}
             onPolygonChange={(pts, calcArea) => {
               setPolygon(pts);
               if (calcArea > 0) setAreaM2(calcArea);
@@ -228,25 +319,34 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-sm font-medium">منطقه</label>
+              <label className="mb-1.5 block text-sm font-medium">منطقه تحت پوشش</label>
               <select
                 value={region}
                 onChange={(e) => {
-                  setRegion(e.target.value);
-                  const found = DEZFUL_REGIONS.find((r) => r.nameFa === e.target.value);
-                  if (found) setPin(found.center);
+                  const val = e.target.value;
+                  setRegion(val);
+                  const found = state.coverageAreas.find((r) => r.nameFa === val);
+                  if (found) {
+                    setPin(found.center);
+                    setAddress(`دزفول، ${found.nameFa}`);
+                  }
                 }}
                 className="w-full rounded-lg border border-[#E8E0D5] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#40916C]"
               >
-                {DEZFUL_REGIONS.map((r) => (
+                {!activeAreas.some((a) => a.nameFa === region) && (
+                  <option value={region}>{region} (غیرفعال / خارج از محدوده)</option>
+                )}
+                {state.coverageAreas.map((r) => (
                   <option key={r.id} value={r.nameFa}>
-                    {r.nameFa}
+                    {r.nameFa} {!r.isActive ? '(متوقف‌شده)' : ''}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-medium">نشانی دقیق (محرمانه تا زمان اعزام باغبان)</label>
+              <label className="mb-1.5 block text-sm font-medium">
+                نشانی دقیق (محرمانه تا زمان اعزام باغبان)
+              </label>
               <input
                 type="text"
                 value={address}
@@ -259,8 +359,9 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
           <div className="flex justify-end">
             <button
               type="button"
+              disabled={!isLocationCovered}
               onClick={() => setStep(2)}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F] disabled:opacity-45 disabled:cursor-not-allowed"
             >
               مرحله بعد: اطلاعات باغ
               <ArrowLeft className="h-4 w-4" />
@@ -499,6 +600,25 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
             })}
           </div>
 
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#081C15]">
+              <Star className="h-3.5 w-3.5 text-[#D4A574]" />
+              باغبان ترجیحی برای رسیدگی منظم (اختیاری)
+            </label>
+            <select
+              value={preferredGardenerId}
+              onChange={(e) => setPreferredGardenerId(e.target.value)}
+              className="w-full rounded-xl border border-[#E8E0D5] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#40916C]"
+            >
+              <option value="">انتخاب هوشمند بهترین باغبان منطقه</option>
+              {activeGardeners.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.fullName} — {g.region} · امتیاز {toPersianDigits((g.rating || 4.8).toFixed(1))} ★
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8E0D5] pt-5">
             <button
               type="button"
@@ -522,7 +642,7 @@ export const NewGardenWizard: React.FC<{ onComplete: () => void }> = ({ onComple
                 onClick={() => handleSaveAndSubscribe(true)}
                 className="rounded-lg bg-[#1B4332] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#2D6A4F]"
               >
-                ذخیره و پرداخت اشتراک ({formatToman(priceCalc.totalToman)})
+                ذخیره و پرداخت مستقیم ({formatToman(priceCalc.totalToman)})
               </button>
             </div>
           </div>

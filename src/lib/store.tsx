@@ -1,8 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import {
+  INITIAL_ABSENCES,
+  INITIAL_ACQUISITION_EVENTS,
   INITIAL_AI_REPORTS,
   INITIAL_ARTICLES,
   INITIAL_CONTRACTS,
+  INITIAL_COVERAGE_AREAS,
   INITIAL_DISPUTES,
   INITIAL_GARDENS,
   INITIAL_ORDERS,
@@ -11,33 +14,48 @@ import {
   INITIAL_PAYMENTS,
   INITIAL_PLANTS,
   INITIAL_PRODUCTS,
+  INITIAL_REFERRALS,
   INITIAL_SERVICES,
+  INITIAL_SYSTEM_SETTINGS,
   INITIAL_USERS,
   INITIAL_VISITS,
 } from '../data/seed';
+import {
+  buildAcquisitionEventFromPayload,
+  captureAttributionOnVisit,
+  readAttributionCookie,
+} from './attribution';
+import { isPointInPolygon, tomanToRial } from './format';
 import type {
+  Absence,
+  AcquisitionEvent,
+  AcquisitionSource,
   ActiveAppView,
   AIReport,
   Article,
   CartItem,
   Contract,
+  CoverageArea,
   Dispute,
   Garden,
   GardenPlant,
+  LatLng,
   Order,
   Package,
   Payment,
   PaymentEvent,
   Product,
+  ReferralRecord,
   Refund,
   ServiceItem,
+  SystemSettingsState,
   ToastMessage,
   User,
   UserRole,
   Visit,
 } from '../types/baghito';
 
-const STORAGE_KEY = 'baghito_state_v1';
+const STORAGE_KEY = 'baghito_state_v2';
 
 interface CheckoutRequest {
   orderId: string;
@@ -63,6 +81,11 @@ interface PersistedState {
   aiReports: AIReport[];
   articles: Article[];
   disputes: Dispute[];
+  absences: Absence[];
+  coverageAreas: CoverageArea[];
+  acquisitionEvents: AcquisitionEvent[];
+  referrals: ReferralRecord[];
+  systemSettings: SystemSettingsState;
   cart: CartItem[];
   currentUserId: string | null;
 }
@@ -89,6 +112,11 @@ function loadInitialState(): PersistedState {
           aiReports: parsed.aiReports || INITIAL_AI_REPORTS,
           articles: parsed.articles || INITIAL_ARTICLES,
           disputes: parsed.disputes || INITIAL_DISPUTES,
+          absences: parsed.absences || INITIAL_ABSENCES,
+          coverageAreas: parsed.coverageAreas || INITIAL_COVERAGE_AREAS,
+          acquisitionEvents: parsed.acquisitionEvents || INITIAL_ACQUISITION_EVENTS,
+          referrals: parsed.referrals || INITIAL_REFERRALS,
+          systemSettings: parsed.systemSettings || INITIAL_SYSTEM_SETTINGS,
           cart: parsed.cart || [],
           currentUserId: parsed.currentUserId ?? null,
         };
@@ -113,9 +141,33 @@ function loadInitialState(): PersistedState {
     aiReports: INITIAL_AI_REPORTS,
     articles: INITIAL_ARTICLES,
     disputes: INITIAL_DISPUTES,
+    absences: INITIAL_ABSENCES,
+    coverageAreas: INITIAL_COVERAGE_AREAS,
+    acquisitionEvents: INITIAL_ACQUISITION_EVENTS,
+    referrals: INITIAL_REFERRALS,
+    systemSettings: INITIAL_SYSTEM_SETTINGS,
     cart: [],
     currentUserId: null,
   };
+}
+
+interface SingleServiceBookingInput {
+  serviceId: string;
+  gardenId: string;
+  quantity: number;
+  scheduledDate: string;
+  timeWindowFa: string;
+  preferredGardenerId?: string;
+  deliveryTiming: 'separate_visit' | 'next_visit';
+  notes?: string;
+}
+
+interface VisitReviewInput {
+  satisfied: boolean;
+  disputeReason?: string;
+  rating: number;
+  review: string;
+  photoUrl?: string;
 }
 
 interface BaghitoContextValue {
@@ -130,7 +182,7 @@ interface BaghitoContextValue {
   openAuth: (mode?: 'login' | 'register', preselectPkg?: 'basic' | 'standard' | 'full') => void;
   closeAuth: () => void;
   loginAsRole: (role: Exclude<UserRole, 'guest'>) => void;
-  loginWithMobile: (mobile: string, fullName?: string) => void;
+  loginWithMobile: (mobile: string, fullName?: string, referralCodeInput?: string) => void;
   logout: () => void;
   // Checkout
   checkoutReq: CheckoutRequest | null;
@@ -149,14 +201,27 @@ interface BaghitoContextValue {
   // Domain actions
   addGarden: (garden: Omit<Garden, 'id' | 'createdAt' | 'status'>) => Garden;
   addPlant: (plant: Omit<GardenPlant, 'id'>) => void;
+  checkLocationCovered: (point: LatLng, regionNameFa?: string) => {
+    covered: boolean;
+    area?: CoverageArea;
+  };
   createSubscriptionOrder: (opts: {
     gardenId: string;
     packageId: string;
     withMaterials: boolean;
     monthlyPriceRial: number;
+    preferredGardenerId?: string;
   }) => { contract: Contract; order: Order };
   toggleContractStatus: (contractId: string, nextStatus: Contract['status']) => void;
-  createSingleServiceOrder: (titleFa: string, amountRial: number, notes?: string, metadata?: Record<string, unknown>) => Order;
+  createSingleServiceOrder: (
+    titleFa: string,
+    amountRial: number,
+    notes?: string,
+    metadata?: Record<string, unknown>,
+  ) => Order;
+  bookSingleService: (
+    input: SingleServiceBookingInput,
+  ) => { order: Order; visit: Visit | null; fallbackMessage?: string };
   // Cart & Store
   addToCart: (productId: string) => void;
   updateCartQty: (productId: string, delta: number) => void;
@@ -164,13 +229,33 @@ interface BaghitoContextValue {
   checkoutCart: () => Order | null;
   // AI Diagnosis
   addAIReport: (report: AIReport) => void;
-  // Visits Lifecycle
+  // Visits Lifecycle (upfront payment; no escrow release)
   startVisit: (visitId: string) => void;
   toggleVisitChecklist: (visitId: string, itemId: string) => void;
   completeVisit: (visitId: string, notes: string, beforePhotoUrl?: string, afterPhotoUrl?: string) => void;
   supervisorReviewVisit: (visitId: string, approved: boolean, note: string) => void;
-  customerApproveVisit: (visitId: string) => void;
+  submitVisitReview: (visitId: string, review: VisitReviewInput) => void;
   reassignVisit: (visitId: string, gardenerId: string) => void;
+  // Absences
+  declareAbsence: (input: {
+    date: string;
+    reason: string;
+    note?: string;
+    isEmergency?: boolean;
+  }) => Absence | null;
+  reviewAbsence: (absenceId: string, status: 'approved' | 'rejected') => void;
+  // Coverage Areas CRUD
+  createCoverageArea: (area: Omit<CoverageArea, 'id' | 'createdAt'>) => CoverageArea;
+  updateCoverageArea: (id: string, patch: Partial<CoverageArea>) => void;
+  softDeleteCoverageArea: (id: string) => void;
+  // Attribution & Admin Settings
+  recordManualAttribution: (input: {
+    source: AcquisitionSource;
+    medium?: string;
+    campaign?: string;
+    note?: string;
+  }) => void;
+  updateSystemSettings: (patch: Partial<SystemSettingsState>) => void;
   // Profile
   updateCurrentUser: (patch: Partial<User>) => void;
   // Admin Actions
@@ -199,6 +284,29 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [checkoutReq, setCheckoutReq] = useState<CheckoutRequest | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [customerTab, setCustomerTab] = useState<string>('overview');
+
+  // Capture attribution UTM/referrer on initial visit and send beacon
+  useEffect(() => {
+    if (!state.systemSettings.globalTracking.utmEnabled) return;
+    const payload = captureAttributionOnVisit();
+    const alreadyLogged = state.acquisitionEvents.some(
+      (ev) => ev.visitorId === payload.visitorId && ev.landingUrl === payload.landingUrl,
+    );
+    if (!alreadyLogged) {
+      const event = buildAcquisitionEventFromPayload(payload);
+      setState((prev) => ({
+        ...prev,
+        acquisitionEvents: [event, ...prev.acquisitionEvents].slice(0, 120),
+      }));
+      fetch('/api/acquisition/track', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(event),
+      }).catch(() => {
+        // non-blocking beacon
+      });
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -239,7 +347,7 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast(`خوش آمدید، ${match.fullName}`, 'success');
   };
 
-  const loginWithMobile = (mobile: string, fullName?: string) => {
+  const loginWithMobile = (mobile: string, fullName?: string, referralCodeInput?: string) => {
     const existing = state.users.find((u) => u.mobile === mobile);
     if (existing) {
       setState((prev) => ({ ...prev, currentUserId: existing.id }));
@@ -249,25 +357,73 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       pushToast(`خوش آمدید، ${existing.fullName}`, 'success');
       return;
     }
+
+    const attrib = readAttributionCookie();
+    const cleanedRef = (referralCodeInput || attrib?.utmParams?.ref || '').trim().toUpperCase();
+    const referrerUser = cleanedRef
+      ? state.users.find((u) => u.referralCode?.toUpperCase() === cleanedRef)
+      : undefined;
+
+    const newUserId = `u_${Date.now()}`;
+    const generatedRefCode = `BAGHITO-${String(Date.now()).slice(-5)}`;
     const newUser: User = {
-      id: `u_${Date.now()}`,
+      id: newUserId,
       fullName: fullName?.trim() || 'مالک باغ دزفول',
       mobile,
       role: 'customer',
       city: 'دزفول',
       status: 'active',
       notifications: { sms: true, push: true, reportEmail: false },
+      acquisitionSource: referrerUser ? 'referral' : attrib?.source || 'direct',
+      acquisitionMedium: attrib?.medium,
+      acquisitionCampaign: attrib?.campaign || (cleanedRef || undefined),
+      referrerUrl: attrib?.referrer,
+      utmParams: attrib?.utmParams,
+      referralCode: generatedRefCode,
+      referredBy: referrerUser?.id,
       createdAt: new Date().toISOString(),
     };
+
+    const newAcqEvent: AcquisitionEvent = {
+      id: `acq_reg_${Date.now()}`,
+      userId: newUserId,
+      visitorId: attrib?.visitorId || `vis_${Date.now()}`,
+      source: newUser.acquisitionSource || 'direct',
+      medium: newUser.acquisitionMedium,
+      campaign: newUser.acquisitionCampaign,
+      referrer: newUser.referrerUrl,
+      utmParams: newUser.utmParams,
+      landingUrl: attrib?.landingUrl || window.location.href,
+      createdAt: new Date().toISOString(),
+    };
+
+    const newReferral: ReferralRecord | null = referrerUser
+      ? {
+          id: `ref_${Date.now()}`,
+          referrerId: referrerUser.id,
+          referredId: newUserId,
+          code: cleanedRef,
+          rewardApplied: true,
+          createdAt: new Date().toISOString(),
+        }
+      : null;
+
     setState((prev) => ({
       ...prev,
       users: [newUser, ...prev.users],
+      acquisitionEvents: [newAcqEvent, ...prev.acquisitionEvents],
+      referrals: newReferral ? [newReferral, ...prev.referrals] : prev.referrals,
       currentUserId: newUser.id,
     }));
     setAuthModalOpen(false);
     setActiveView('customer');
     setCustomerTab('new-garden');
-    pushToast('ثبت‌نام انجام شد. اکنون اولین باغ خود را ثبت کنید.', 'success');
+    pushToast(
+      referrerUser
+        ? `ثبت‌نام انجام شد و کد تخفیف ۱۰٪ معرفی (${referrerUser.fullName}) فعال گردید.`
+        : 'ثبت‌نام انجام شد. اکنون اولین باغ خود را ثبت کنید.',
+      'success',
+    );
   };
 
   const logout = () => {
@@ -275,6 +431,22 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveView('landing');
     pushToast('از حساب کاربری خارج شدید.', 'info');
   };
+
+  const checkLocationCovered = useCallback(
+    (point: LatLng, regionNameFa?: string) => {
+      const activeAreas = state.coverageAreas.filter((a) => a.isActive);
+      const polyMatch = activeAreas.find((a) => isPointInPolygon(point, a.polygon));
+      if (polyMatch) return { covered: true, area: polyMatch };
+      if (regionNameFa) {
+        const nameMatch = state.coverageAreas.find((a) => a.nameFa === regionNameFa);
+        if (nameMatch) {
+          return { covered: nameMatch.isActive, area: nameMatch };
+        }
+      }
+      return { covered: false, area: undefined };
+    },
+    [state.coverageAreas],
+  );
 
   const addGarden = (garden: Omit<Garden, 'id' | 'createdAt' | 'status'>): Garden => {
     const created: Garden = {
@@ -294,20 +466,61 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
     pushToast('گیاه جدید به شناسنامه باغ اضافه شد.');
   };
 
+  const pickBestGardener = useCallback(
+    (preferredId?: string, dateStr?: string, requiredSkills: string[] = []) => {
+      const activeGardeners = state.users.filter(
+        (u) => u.role === 'gardener' && u.status === 'active',
+      );
+      const isAbsentOnDate = (userId: string) =>
+        Boolean(dateStr) &&
+        state.absences.some(
+          (a) => a.userId === userId && a.date === dateStr && a.status !== 'rejected',
+        );
+
+      if (preferredId) {
+        const pref = activeGardeners.find((g) => g.id === preferredId);
+        if (pref && !isAbsentOnDate(pref.id)) {
+          return { gardener: pref, fallbackMessage: undefined };
+        }
+      }
+
+      const available = activeGardeners.filter((g) => !isAbsentOnDate(g.id));
+      const skilled =
+        requiredSkills.length > 0
+          ? available.find((g) =>
+              requiredSkills.some((sk) => g.skills?.includes(sk)),
+            )
+          : undefined;
+      const chosen = skilled || available[0] || activeGardeners[0];
+
+      return {
+        gardener: chosen,
+        fallbackMessage: preferredId
+          ? 'باغبان انتخابی شما در این زمان در دسترس نبود، نزدیک‌ترین باغبان واجد شرایط با امتیاز بالا اختصاص داده شد.'
+          : undefined,
+      };
+    },
+    [state.users, state.absences],
+  );
+
   const createSubscriptionOrder = ({
     gardenId,
     packageId,
     withMaterials,
     monthlyPriceRial,
+    preferredGardenerId,
   }: {
     gardenId: string;
     packageId: string;
     withMaterials: boolean;
     monthlyPriceRial: number;
+    preferredGardenerId?: string;
   }) => {
     const customerId = currentUser?.id || 'u_cust_1';
     const pkg = state.packages.find((p) => p.id === packageId) || state.packages[1];
     const garden = state.gardens.find((g) => g.id === gardenId);
+    const areaMatch = state.coverageAreas.find((a) => a.nameFa === garden?.region);
+    const { gardener } = pickBestGardener(preferredGardenerId);
     const now = new Date();
     const nextMonth = new Date(now);
     nextMonth.setMonth(nextMonth.getMonth() + 1);
@@ -323,15 +536,17 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       status: 'draft',
       startDate: now.toISOString().slice(0, 10),
       nextBillingDate: nextMonth.toISOString().slice(0, 10),
-      assignedGardenerId: 'u_gard_1',
-      supervisorId: 'u_sup_1',
+      assignedGardenerId: gardener?.id || 'u_gard_1',
+      supervisorId: areaMatch?.supervisorId || gardener?.supervisorId || 'u_sup_1',
     };
 
+    const orderId = `ord_${Date.now()}`;
     const order: Order = {
-      id: `ord_${Date.now()}`,
+      id: orderId,
       orderNumber: `ORD-1405-${String(Date.now()).slice(-4)}`,
       customerId,
       contractId: contract.id,
+      gardenId,
       orderType: 'contract_cycle',
       subtotalRial: monthlyPriceRial,
       taxRial: 0,
@@ -341,7 +556,7 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       items: [
         {
           id: `oi_${Date.now()}`,
-          orderId: `ord_${Date.now()}`,
+          orderId,
           itemType: 'package',
           refId: pkg.id,
           titleFa: `${pkg.nameFa} (${withMaterials ? 'با مواد' : 'بدون مواد'}) — ${garden?.name || 'باغ'}`,
@@ -402,8 +617,91 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({ ...prev, orders: [order, ...prev.orders] }));
-    pushToast('سفارش بازدید و مشاوره ثبت شد.');
+    pushToast('سفارش خدمت موردی ثبت شد.');
     return order;
+  };
+
+  const bookSingleService = (input: SingleServiceBookingInput) => {
+    const srv = state.services.find((s) => s.id === input.serviceId);
+    const garden = state.gardens.find((g) => g.id === input.gardenId);
+    const customerId = currentUser?.id || 'u_cust_1';
+    const qty = Math.max(1, input.quantity);
+    const unitToman = srv?.basePriceToman || 1_200_000;
+    const totalRial = tomanToRial(unitToman * qty);
+
+    const { gardener, fallbackMessage } = pickBestGardener(
+      input.preferredGardenerId,
+      input.scheduledDate,
+      srv?.requiredSkills || [],
+    );
+
+    const areaMatch = state.coverageAreas.find((a) => a.nameFa === garden?.region);
+    const orderId = `ord_${Date.now()}`;
+    const order: Order = {
+      id: orderId,
+      orderNumber: `ORD-1405-${String(Date.now()).slice(-4)}`,
+      customerId,
+      gardenId: input.gardenId,
+      orderType: 'single_service',
+      subtotalRial: totalRial,
+      taxRial: 0,
+      discountRial: 0,
+      totalAmountRial: totalRial,
+      status: 'pending_payment',
+      notes: input.notes,
+      metadata: {
+        serviceId: input.serviceId,
+        deliveryTiming: input.deliveryTiming,
+        preferredGardenerId: input.preferredGardenerId,
+        scheduledDate: input.scheduledDate,
+      },
+      items: [
+        {
+          id: `oi_${Date.now()}`,
+          orderId,
+          itemType: 'service',
+          refId: input.serviceId,
+          titleFa: `${srv?.nameFa || 'خدمت موردی'} (${garden?.name || 'باغ'})`,
+          quantity: qty,
+          unitPriceRial: tomanToRial(unitToman),
+        },
+      ],
+      createdAt: new Date().toISOString(),
+    };
+
+    const visit: Visit = {
+      id: `vis_${Date.now()}`,
+      orderId,
+      gardenId: input.gardenId,
+      customerId,
+      gardenerId: gardener?.id || 'u_gard_1',
+      supervisorId: areaMatch?.supervisorId || gardener?.supervisorId || 'u_sup_1',
+      scheduledDate: input.scheduledDate,
+      timeWindowFa: input.timeWindowFa,
+      visitTypeFa: `خدمت موردی — ${srv?.nameFa || 'سرویس تخصصی'}`,
+      status: 'scheduled',
+      addressUnlocked: false,
+      preferredGardenerRequested: input.preferredGardenerId,
+      fallbackAssignmentNote: fallbackMessage,
+      checklist: [
+        { id: 'sc_1', labelFa: srv?.nameFa || 'اجرای خدمت درخواستی', done: false },
+        { id: 'sc_2', labelFa: 'ثبت عکس قبل و بعد و تمیزکاری محل', done: false },
+      ],
+    };
+
+    setState((prev) => ({
+      ...prev,
+      orders: [order, ...prev.orders],
+      visits: [visit, ...prev.visits],
+    }));
+
+    if (fallbackMessage) {
+      pushToast(fallbackMessage, 'info');
+    } else {
+      pushToast('سفارش خدمت موردی ثبت شد؛ لطفاً پرداخت را تکمیل کنید.');
+    }
+
+    return { order, visit, fallbackMessage };
   };
 
   const addToCart = (productId: string) => {
@@ -515,12 +813,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
               gardenId: contract.gardenId,
               customerId: contract.customerId,
               gardenerId: contract.assignedGardenerId || 'u_gard_1',
-              supervisorId: 'u_sup_1',
+              supervisorId: contract.supervisorId || 'u_sup_1',
               scheduledDate: visitDate.toISOString().slice(0, 10),
               timeWindowFa: '۰۸:۳۰ تا ۱۱:۳۰',
               visitTypeFa: 'اولین بازدید پس از فعال‌سازی قرارداد',
               status: 'scheduled',
-              escrowStatus: 'held',
               addressUnlocked: false,
               checklist: [
                 { id: 'nc1', labelFa: 'بررسی کامل باغ و ثبت درختان', done: false },
@@ -620,21 +917,89 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ),
     }));
     pushToast(
-      approved ? 'بازدید تأیید شد و برای تأیید نهایی مالک ارسال گردید.' : 'بازدید برای اصلاح به باغبان برگشت خورد.',
+      approved ? 'بازدید تأیید شد و برای ثبت نظر و امتیاز مالک ارسال گردید.' : 'بازدید برای اصلاح به باغبان برگشت خورد.',
       approved ? 'success' : 'info',
     );
   };
 
-  const customerApproveVisit = (visitId: string) => {
-    setState((prev) => ({
-      ...prev,
-      visits: prev.visits.map((v) =>
+  const submitVisitReview = (visitId: string, review: VisitReviewInput) => {
+    setState((prev) => {
+      const targetVisit = prev.visits.find((v) => v.id === visitId);
+      if (!targetVisit) return prev;
+      const garden = prev.gardens.find((g) => g.id === targetVisit.gardenId);
+
+      const nextStatus: Visit['status'] = review.satisfied
+        ? 'customer_approved'
+        : 'customer_disputed';
+
+      const nextVisits = prev.visits.map((v) =>
         v.id === visitId
-          ? { ...v, status: 'customer_approved', escrowStatus: 'released' }
+          ? {
+              ...v,
+              status: nextStatus,
+              customerSatisfaction: review.satisfied,
+              customerDisputeReason: review.satisfied ? undefined : review.disputeReason,
+              customerRating: review.rating,
+              customerReview: review.review,
+              customerReviewedAt: new Date().toISOString(),
+              customerReviewPhotoUrl: review.photoUrl,
+            }
           : v,
-      ),
-    }));
-    pushToast('بازدید تأیید شد و مبلغ امانی به تیم تسویه آزاد گردید.');
+      );
+
+      // Recalculate gardener average rating & review count
+      const gardenerVisits = nextVisits.filter(
+        (v) => v.gardenerId === targetVisit.gardenerId && typeof v.customerRating === 'number',
+      );
+      const nextUsers = prev.users.map((u) => {
+        if (u.id !== targetVisit.gardenerId) return u;
+        const avg =
+          gardenerVisits.length > 0
+            ? Number(
+                (
+                  gardenerVisits.reduce((acc, item) => acc + (item.customerRating || 5), 0) /
+                  gardenerVisits.length
+                ).toFixed(2),
+              )
+            : u.rating;
+        return {
+          ...u,
+          rating: avg,
+          reviewCount: Math.max((u.reviewCount || 0) + 1, gardenerVisits.length),
+          completedVisitsCount: (u.completedVisitsCount || 0) + (review.satisfied ? 1 : 0),
+        };
+      });
+
+      let nextDisputes = prev.disputes;
+      if (!review.satisfied) {
+        const newDispute: Dispute = {
+          id: `dsp_${Date.now()}`,
+          visitId,
+          customerId: targetVisit.customerId,
+          gardenerId: targetVisit.gardenerId,
+          gardenName: garden?.name || 'باغ مشتری',
+          summaryFa: review.disputeReason?.trim() || 'ثبت عدم رضایت مالک پس از بازدید',
+          evidenceNoteFa: review.review || 'نیاز به بررسی سرپرست منطقه و هماهنگی بازدید اصلاحی.',
+          status: 'open',
+          createdAt: new Date().toISOString(),
+        };
+        nextDisputes = [newDispute, ...prev.disputes];
+      }
+
+      return {
+        ...prev,
+        visits: nextVisits,
+        users: nextUsers,
+        disputes: nextDisputes,
+      };
+    });
+
+    pushToast(
+      review.satisfied
+        ? 'از ثبت نظر و امتیاز شما سپاسگزاریم!'
+        : 'گزارش عدم رضایت برای سرپرست و مدیریت ارسال شد تا بازدید اصلاحی زمان‌بندی گردد.',
+      review.satisfied ? 'success' : 'info',
+    );
   };
 
   const reassignVisit = (visitId: string, gardenerId: string) => {
@@ -644,6 +1009,123 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
     const g = state.users.find((u) => u.id === gardenerId);
     pushToast(`بازدید به ${g?.fullName || 'باغبان جدید'} ارجاع داده شد.`);
+  };
+
+  const declareAbsence = (input: {
+    date: string;
+    reason: string;
+    note?: string;
+    isEmergency?: boolean;
+  }): Absence | null => {
+    if (!currentUser) return null;
+    const affectedVisits = state.visits.filter(
+      (v) =>
+        (v.gardenerId === currentUser.id || v.supervisorId === currentUser.id) &&
+        v.scheduledDate === input.date &&
+        v.status === 'scheduled',
+    );
+    const record: Absence = {
+      id: `abs_${Date.now()}`,
+      userId: currentUser.id,
+      userRole: currentUser.role === 'supervisor' ? 'supervisor' : 'gardener',
+      date: input.date,
+      reason: input.reason,
+      note: input.note?.trim(),
+      isEmergency: input.isEmergency,
+      status: 'reported',
+      affectedVisitIds: affectedVisits.map((v) => v.id),
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      absences: [record, ...prev.absences],
+    }));
+    pushToast(
+      affectedVisits.length > 0
+        ? `غیبت ثبت شد و برای ${affectedVisits.length} بازدید زمان‌بندی‌شده هشدار جایگزینی به سرپرست ارسال گردید.`
+        : 'اعلام عدم حضور با موفقیت ثبت و به سرپرست اطلاع‌رسانی شد.',
+      'info',
+    );
+    return record;
+  };
+
+  const reviewAbsence = (absenceId: string, status: 'approved' | 'rejected') => {
+    setState((prev) => ({
+      ...prev,
+      absences: prev.absences.map((a) =>
+        a.id === absenceId
+          ? {
+              ...a,
+              status,
+              reviewedBy: currentUser?.id,
+              reviewedAt: new Date().toISOString(),
+            }
+          : a,
+      ),
+    }));
+    pushToast(status === 'approved' ? 'مرخصی تأیید شد.' : 'درخواست مرخصی رد شد.');
+  };
+
+  const createCoverageArea = (area: Omit<CoverageArea, 'id' | 'createdAt'>): CoverageArea => {
+    const created: CoverageArea = {
+      ...area,
+      id: `cov_${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      coverageAreas: [created, ...prev.coverageAreas],
+    }));
+    pushToast(`منطقه پوشش «${created.nameFa}» اضافه شد.`);
+    return created;
+  };
+
+  const updateCoverageArea = (id: string, patch: Partial<CoverageArea>) => {
+    setState((prev) => ({
+      ...prev,
+      coverageAreas: prev.coverageAreas.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+    }));
+    pushToast('محدوده پوشش به‌روزرسانی شد.');
+  };
+
+  const softDeleteCoverageArea = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      coverageAreas: prev.coverageAreas.map((a) =>
+        a.id === id ? { ...a, isActive: false } : a,
+      ),
+    }));
+    pushToast('منطقه پوشش غیرفعال شد و ثبت باغ جدید در آن محدوده متوقف گردید.', 'info');
+  };
+
+  const recordManualAttribution = (input: {
+    source: AcquisitionSource;
+    medium?: string;
+    campaign?: string;
+    note?: string;
+  }) => {
+    const event: AcquisitionEvent = {
+      id: `acq_man_${Date.now()}`,
+      visitorId: `offline_${Date.now()}`,
+      source: input.source,
+      medium: input.medium || 'offline',
+      campaign: input.campaign || input.note || 'ثبت دستی مدیریت',
+      landingUrl: 'offline-registration',
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({
+      ...prev,
+      acquisitionEvents: [event, ...prev.acquisitionEvents],
+    }));
+    pushToast('کانال جذب مشتری به‌صورت دستی ثبت شد.');
+  };
+
+  const updateSystemSettings = (patch: Partial<SystemSettingsState>) => {
+    setState((prev) => ({
+      ...prev,
+      systemSettings: { ...prev.systemSettings, ...patch },
+    }));
+    pushToast('تنظیمات سیستم ذخیره شد.');
   };
 
   const updateCurrentUser = (patch: Partial<User>) => {
@@ -774,9 +1256,11 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         dismissToast,
         addGarden,
         addPlant,
+        checkLocationCovered,
         createSubscriptionOrder,
         toggleContractStatus,
         createSingleServiceOrder,
+        bookSingleService,
         addToCart,
         updateCartQty,
         clearCart,
@@ -786,8 +1270,15 @@ export const BaghitoProvider: React.FC<{ children: React.ReactNode }> = ({ child
         toggleVisitChecklist,
         completeVisit,
         supervisorReviewVisit,
-        customerApproveVisit,
+        submitVisitReview,
         reassignVisit,
+        declareAbsence,
+        reviewAbsence,
+        createCoverageArea,
+        updateCoverageArea,
+        softDeleteCoverageArea,
+        recordManualAttribution,
+        updateSystemSettings,
         updateCurrentUser,
         updateUserStatus,
         approveGardener,

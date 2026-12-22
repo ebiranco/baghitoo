@@ -13,12 +13,20 @@ export interface MapPin {
   color?: string;
 }
 
+export interface CoveragePolygonOverlay {
+  id: string;
+  nameFa: string;
+  polygon: LatLng[];
+  isActive: boolean;
+}
+
 interface DezfulMapProps {
   center?: LatLng;
   zoom?: number;
   heightClass?: string;
   pins?: MapPin[];
   polygon?: LatLng[];
+  coveragePolygons?: CoveragePolygonOverlay[];
   mode?: 'view' | 'pick-pin' | 'draw-polygon';
   onPinChange?: (pos: LatLng) => void;
   onPolygonChange?: (pts: LatLng[], calculatedAreaM2: number) => void;
@@ -45,6 +53,7 @@ export const DezfulMap: React.FC<DezfulMapProps> = ({
   heightClass = 'h-[380px]',
   pins = [],
   polygon = [],
+  coveragePolygons = [],
   mode = 'view',
   onPinChange,
   onPolygonChange,
@@ -123,6 +132,21 @@ export const DezfulMap: React.FC<DezfulMapProps> = ({
     if (!group) return;
     group.clearLayers();
 
+    coveragePolygons.forEach((area) => {
+      if (area.polygon.length < 3) return;
+      const poly = L.polygon(
+        area.polygon.map((p) => [p.lat, p.lng] as [number, number]),
+        {
+          color: area.isActive ? '#40916C' : '#9CA3AF',
+          fillColor: area.isActive ? '#74C69D' : '#D1D5DB',
+          fillOpacity: area.isActive ? 0.14 : 0.1,
+          weight: 1.5,
+          dashArray: '5 5',
+        },
+      ).addTo(group);
+      poly.bindTooltip(area.nameFa, { direction: 'center' });
+    });
+
     if (polygon.length >= 2) {
       if (polygon.length >= 3) {
         L.polygon(
@@ -163,7 +187,7 @@ export const DezfulMap: React.FC<DezfulMapProps> = ({
       `;
       marker.bindPopup(html);
     });
-  }, [pins, polygon]);
+  }, [pins, polygon, coveragePolygons]);
 
   const handleGPS = () => {
     if (!navigator.geolocation || !onPinChange) return;
